@@ -9,7 +9,7 @@ import { renderReport, REPORT_FORMATS } from "../src/core/report/index.ts";
 import { scan } from "../src/node/scan.ts";
 import { startServer } from "../src/server/server.ts";
 import { FAKE, join, PATHS, TOKENS } from "./helpers/fakes.ts";
-import { tempFolder, tempProject } from "./helpers/project.ts";
+import { auditFiles, tempFolder, tempProject } from "./helpers/project.ts";
 import { makeZip } from "./helpers/zip.ts";
 
 /** Every raw value planted in the project below. None may appear in any output. */
@@ -38,11 +38,21 @@ function leakyFiles(): Record<string, string> {
   };
 }
 
+const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * Looks for fragments, not only whole values: any 9 letters or digits in a row, ignoring
+ * punctuation. This catches values that were cut short or lost their underscores.
+ */
 function expectNoLeak(output: string, where: string): void {
-  const variants = [output, output.replace(/\\\\/g, "\\"), output.replace(/\\([^\\])/g, "$1"), output.replaceAll("&#64;", "@").replaceAll("&#47;", "/")].map((text) => text.toLowerCase());
-  const leaked = RAW.map((value, index) => ({ value, index })).filter(({ value }) => variants.some((text) => text.includes(value.toLowerCase())));
+  const text = squash(output);
+  const leaked = RAW.flatMap((value, index) => {
+    const raw = squash(value.replace(/^https:\/\/[^/]+/, ""));
+    const size = Math.min(9, raw.length);
+    return Array.from({ length: raw.length - size + 1 }, (_, at) => raw.slice(at, at + size)).some((part) => text.includes(part)) ? [index] : [];
+  });
   // Only positions are printed, so a failure does not write the value to a CI log.
-  expect(leaked.map(({ index }) => `raw value ${index}`), where).toEqual([]);
+  expect(leaked.map((index) => `raw value ${index}`), where).toEqual([]);
 }
 
 const collect = () => {
@@ -106,6 +116,28 @@ describe("no output contains a raw value", () => {
     } finally {
       await server.close();
     }
+  });
+});
+
+describe("text that is reshaped before it is shown", () => {
+  it("a suggested description that is cut anywhere", async () => {
+    const values = [TOKENS["security/github-token"]?.[0], FAKE.uaePhone, FAKE.email, PATHS.windows, `postgres://${FAKE.user}:${FAKE.password}@${FAKE.host}/x`];
+    for (let words = 0; words < 34; words++) {
+      const report = await auditFiles({ "README.md": `# T\n\n${"word ".repeat(words)}**${values.join("** _and_ ")}** at the end\n` });
+      expectNoLeak(JSON.stringify(report), `after ${words} words`);
+    }
+  });
+
+  it("dependency versions and percent-encoded links", async () => {
+    const url = `https://${FAKE.user}:${FAKE.password}@${FAKE.host}`;
+    const report = await auditFiles({
+      "README.md": `# T\n\n[x](docs/${FAKE.email.replace("@", "%40")}.md)\n`,
+      "pyproject.toml": `[tool.poetry.dependencies]\nlib = { git = "${"https://git.example.com/".padEnd(50, "a")}", x = "${url}" }\n[project]\ndependencies = ["b @ ${url};c"]\n`,
+      "platformio.ini": `[env:a]\nplatform = ${url}/x.git@1.0\nlib_deps =\n  ${url}/y.git\n`,
+      "requirements.txt": `b @ ${url}/x.whl ; python_version > "3"\n`,
+    });
+    expect(report.dependencies).toHaveLength(3);
+    expectNoLeak(JSON.stringify(report), "dependencies");
   });
 });
 

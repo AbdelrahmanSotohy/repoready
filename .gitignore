@@ -29,6 +29,9 @@ repoready.personal.json
 /repoready.zip
 /repoready-report.*
 
+# Python helpers
+__pycache__/
+
 # OS and editor files
 .DS_Store
 Thumbs.db

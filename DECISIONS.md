@@ -41,6 +41,9 @@ Choices made while building RepoReady, with the reason for each.
 - **Fake credentials are joined from pieces in source code.** No committed file contains a string with the shape of a credential, so GitHub push protection and other scanners stay quiet. `npm run fixture` writes the full synthetic project to disk.
 - **Playwright uses an installed Chrome or Edge locally** and downloads Chromium only in CI.
 
+- **The terminal screenshot is drawn from captured output.** `scripts/screenshots.mjs` runs the real command, keeps its text and colors and renders them in a browser page. The prompt line above it is added. The dashboard screenshots come directly from the running dashboard.
+- **Suggested texts are derived from redacted text.** An earlier version redacted the README description after shortening it, and a stricter leak test showed that parts of a token could survive. The leak tests now look for any nine-character fragment of a planted value.
+
 ## Simplified
 
 - HEIC metadata is detected by searching for its EXIF header. Cleaning HEIC files is not supported.

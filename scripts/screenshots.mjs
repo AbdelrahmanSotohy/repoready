@@ -65,7 +65,8 @@ try {
   const { stdout } = spawnSync(process.execPath, [cli, "scan", project], { encoding: "utf8", env: { ...process.env, REPOREADY_COLOR: "1" } });
   const page = await browser.newPage({ viewport: { width: 1100, height: 900 }, deviceScaleFactor: 1.5 });
   await page.setContent(`<style>body{margin:0;background:#0c100e}pre{margin:0;padding:24px 28px;color:#dbe3de;font:14px/1.5 Consolas,"DejaVu Sans Mono",monospace;white-space:pre-wrap}.b{font-weight:700}.d{color:#8b9890}.r{color:#ff8d82}.g{color:#62c793}.y{color:#f0b354}.c{color:#7fc4d8}.i{background:#dbe3de;color:#0c100e}</style><pre><span class="g">PS&gt;</span> repoready scan smart-plant-monitor\n${ansiToHtml(stdout)}</pre>`);
-  await page.locator("pre").screenshot({ path: path.join(out, "terminal.png") });
+  // Only the first part fits a README, so the picture is cut at the bottom.
+  await page.screenshot({ path: path.join(out, "terminal.png"), clip: { x: 0, y: 0, width: 1100, height: 880 } });
 } finally {
   await browser.close();
   server.kill();

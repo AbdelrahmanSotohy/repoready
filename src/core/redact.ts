@@ -90,6 +90,11 @@ export class Redactor {
     return compiled;
   }
 
+  /** Cleans text line by line. Used before anything is derived from file content. */
+  cleanLines(text: string): string {
+    return text.split(/\r\n|\n|\r/).map((line) => this.clean(line.replaceAll("\t", " "))).join("\n");
+  }
+
   /** Returns the text with every registered value replaced and control characters removed. */
   clean(text: string): string {
     let out = stripControl(text);

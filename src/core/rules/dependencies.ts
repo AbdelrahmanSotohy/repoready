@@ -63,7 +63,7 @@ function fromPyproject(text: string): Dependency[] {
       if (!assignment) continue;
       const [, key = "", value = ""] = assignment;
       if (/^tool\.poetry(?:\.group\.[^.]+)?\.(?:dev-)?dependencies$/.test(section)) {
-        if (key !== "python") out.push({ name: key, version: /version\s*=\s*"([^"]*)"/.exec(value)?.[1] ?? value.replace(/^"|"$/g, "").slice(0, 80), group: section.replace("tool.poetry.", "") });
+        if (key !== "python") out.push({ name: key, version: /version\s*=\s*"([^"]*)"/.exec(value)?.[1] ?? value.replace(/^"|"$/g, ""), group: section.replace("tool.poetry.", "") });
         continue;
       }
       const isList = (section === "project" && key === "dependencies") || section === "project.optional-dependencies" || section === "dependency-groups";

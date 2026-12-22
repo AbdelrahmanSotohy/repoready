@@ -36,6 +36,12 @@ function check(name, bytes) {
   if (/(?:^|\/)(?:\.env(?!\.example)|.*\.pem|.*\.key|repoready\.personal\.json)$/.test(name)) failures.push(`${name} private file`);
 }
 
+try {
+  execFileSync("git", ["rev-parse", "HEAD"], { stdio: "ignore" });
+} catch {
+  console.error("This check needs a git repository with at least one commit.");
+  process.exit(2);
+}
 const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" }).split("\0").filter(Boolean).filter((file) => existsSync(file));
 for (const file of files) check(file, readFileSync(file));
 

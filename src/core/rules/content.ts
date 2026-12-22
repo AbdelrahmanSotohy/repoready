@@ -118,8 +118,12 @@ export function isLockfile(path: string): boolean {
 }
 
 function isFictionalEmail(local: string, domain: string, tld: string): boolean {
-  const host = domain.toLowerCase();
-  if (FILE_SUFFIX.has(tld.toLowerCase())) return true;
+  let host = domain.toLowerCase();
+  if (FILE_SUFFIX.has(tld.toLowerCase())) {
+    // icon@2x.png is a file, but name@example.com.txt is a file named after an address.
+    host = host.slice(0, host.lastIndexOf("."));
+    if (!/\.(?:com|net|org|edu|gov|mil|info|io|dev|app|ai|co|[a-z]{2})$/.test(host)) return true;
+  }
   if (/(?:^|\.)example\.(?:com|org|net|edu)$/.test(host) || /\.(?:example|test|invalid|localhost|local)$/.test(host)) return true;
   if (/(?:^|\.)users\.noreply\.github\.com$/.test(host)) return true;
   if (/^(?:no-?reply|do-?not-?reply|git)$/i.test(local)) return true;

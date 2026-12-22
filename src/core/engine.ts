@@ -76,7 +76,8 @@ export async function audit(source: ProjectSource, options: AuditOptions): Promi
   const skipped = new Map<string, SkippedEntry>(source.skipped.map((entry) => [entry.path, entry]));
   const drafts: Draft[] = [];
   const inventory: InventoryFile[] = [];
-  const manifests: DependencyManifest[] = [];
+  const manifests: { raw: DependencyManifest; text: string }[] = [];
+  let readmeText = "";
   const allPaths = new Set(files.map((file) => file.path));
   const published = files.filter((file) => file.git !== "ignored").map((file) => file.path);
   const readmePath = findReadme(published);
@@ -119,12 +120,15 @@ export async function audit(source: ProjectSource, options: AuditOptions): Promi
     }
     if (isManifest(file.path)) {
       const manifest = readManifest(file.path, text, allPaths);
-      if (manifest) manifests.push(manifest);
+      if (manifest) manifests.push({ raw: manifest, text });
       if (manifest?.lockfile === false) {
         drafts.push({ ruleId: "hygiene/lockfile-missing", path: file.path, evidence: `${plural(manifest.dependencies.length, "dependency", "dependencies")} without a lockfile`, git: file.git });
       }
     }
-    if (file.path === readmePath) readme = analyzeReadme(text);
+    if (file.path === readmePath) {
+      readmeText = text;
+      readme = analyzeReadme(text);
+    }
     if (file.path === licensePath) license = detectLicense(text);
     if (file.path === ".gitignore") rootIgnore = text;
   };
@@ -245,7 +249,7 @@ export async function audit(source: ProjectSource, options: AuditOptions): Promi
   }
   if (licensePath === null) drafts.push({ ruleId: "documentation/license-missing", path: "LICENSE", evidence: "File not found at the top of the project", git: "unknown" });
   else if (license === null) drafts.push({ ruleId: "documentation/license-unrecognized", path: licensePath, evidence: "Text does not match a known license", git: "unknown" });
-  checkReadme(readmePath, readme, source, files, drafts);
+  checkReadme(readmePath, readme, source, files, drafts, redactor);
 
   // Turn drafts into findings: masked, numbered and in a stable order
   const grouped = new Map<string, { finding: Finding; rawPath: string }[]>();
@@ -298,7 +302,11 @@ export async function audit(source: ProjectSource, options: AuditOptions): Promi
   const complete = problems.length === 0;
   const score = computeScore(findings);
   const unused = suppressions.filter((entry) => entry.used === 0).length;
-  const checklist = buildChecklist({ findings, paths: published, manifests, readme, license, hasLicenseFile: licensePath !== null });
+  // Descriptions and versions are shortened and reformatted, which could turn a secret into a
+  // fragment the redactor no longer recognizes. They are therefore read from redacted text.
+  const shownReadme: ReadmeFacts | null = readme === null ? null : { ...(readme as ReadmeFacts), description: analyzeReadme(redactor.cleanLines(readmeText)).description };
+  const shownManifests = manifests.map(({ raw, text }) => ({ ...raw, dependencies: readManifest(raw.path, redactor.cleanLines(text), allPaths)?.dependencies ?? [] }));
+  const checklist = buildChecklist({ findings, paths: published, manifests: shownManifests, readme: shownReadme, license, hasLicenseFile: licensePath !== null });
   const suppressedCount = suppressed.reduce((sum, finding) => sum + 1 + finding.additionalMatches, 0);
 
   return {
@@ -331,7 +339,7 @@ export async function audit(source: ProjectSource, options: AuditOptions): Promi
     git: source.git,
     license,
     inventory: inventory.sort((a, b) => compareText(a.path, b.path)).map((entry) => ({ ...entry, path: redactor.clean(entry.path) })),
-    dependencies: manifests.map((manifest) => ({
+    dependencies: shownManifests.map((manifest) => ({
       ...manifest,
       path: redactor.clean(manifest.path),
       lockfile: typeof manifest.lockfile === "string" ? redactor.clean(manifest.lockfile) : manifest.lockfile,
@@ -353,7 +361,7 @@ const PROBLEM_TEXT: Partial<Record<SkipReason, (count: number) => string>> = {
   "encrypted-archive-entry": (count) => `${plural(count, "archive entry is", "archive entries are")} encrypted and could not be read.`,
 };
 
-function checkReadme(readmePath: string | null, readme: ReadmeFacts | null, source: ProjectSource, files: readonly SourceFile[], drafts: Draft[]): void {
+function checkReadme(readmePath: string | null, readme: ReadmeFacts | null, source: ProjectSource, files: readonly SourceFile[], drafts: Draft[], redactor: Redactor): void {
   if (readmePath === null) {
     drafts.push({ ruleId: "documentation/readme-missing", path: "README.md", evidence: "File not found", git: "unknown" });
     return;
@@ -382,6 +390,8 @@ function checkReadme(readmePath: string | null, readme: ReadmeFacts | null, sour
     if (resolved === null) why = "points outside the project";
     else if (ignored.has(resolved)) why = "exists here but is ignored by git, so it would be missing on GitHub";
     else if (folded.has(resolved.toLowerCase())) why = "exists with different letter case, which breaks on GitHub";
+    // Decoding can reveal an address that was percent-encoded in the README.
+    for (const { value, label } of scanContent(relative, { path: "", idPatterns: [] }).secrets) redactor.add(value, label);
     add(kind === "image" ? "documentation/missing-image" : "documentation/broken-link", `${relative} ${why}`, line);
   }
 }

@@ -13,7 +13,11 @@ describe("email addresses", () => {
     expect(match?.evidence).toBe(`‹email address · ${FAKE.email.length} chars›`);
   });
 
-  it.each(["you@example.com", "test@sub.example.org", "a@b.test", "icon@2x.png", "1234+user@users.noreply.github.com", "git@github.com:a/b.git", join("your.name", "@company.com"), "@scope/package", "pkg@1.2.3"])("ignores %s", (text) => {
+  it("finds an address used as a file name", () => {
+    expect(ids(`docs/${FAKE.email}.md`)).toEqual(["privacy/email-address"]);
+  });
+
+  it.each(["app@1.min.js", "you@example.com.txt", "you@example.com", "test@sub.example.org", "a@b.test", "icon@2x.png", "1234+user@users.noreply.github.com", "git@github.com:a/b.git", join("your.name", "@company.com"), "@scope/package", "pkg@1.2.3"])("ignores %s", (text) => {
     expect(ids(text)).toEqual([]);
   });
 });
