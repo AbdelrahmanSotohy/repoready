@@ -76,7 +76,10 @@ const HARMLESS_NAME =
   /(?:token[_-]?(?:type|count|limit|size|length|name|url|uri|endpoint|expiry|ttl|budget)|max[_-]?tokens|tokeni[sz]er|(?:password|secret|key|token)[_-]?(?:field|label|hint|length|policy|placeholder|input|id|name|error|regex|pattern|prompt|file|path)|public[_-]?key|secretary|css|class(?:name)?)$/i;
 
 const ENTROPY_TOKEN = /(?<![A-Za-z0-9+/_=.-])[A-Za-z0-9+/_-]{24,128}={0,2}(?![A-Za-z0-9+/_=-])/g;
-const HASH_CONTEXT = /\b(?:sha\d*|md5|hash|integrity|checksum|digest|commit|revision|etag|fingerprint|uuid|guid|resolved)\b|sha\d{1,3}[-:]|data:[a-z]+\/|base64,/i;
+/** Alphabets used for encoding, and long identifiers made of plain words. */
+const KNOWN_ALPHABET = /abcdefgh|bcdfghjk|01234567|12345678/i;
+const WORDS = /^(?:[A-Za-z]+|\d+)(?:[_-](?:[A-Za-z]+|\d+)){3,}$/;
+const HASH_CONTEXT = /hash|\b(?:sha\d*|md5|integrity|checksum|digest|commit|revision|etag|fingerprint|uuid|guid|resolved)\b|sha\d{1,3}[-:]|data:[a-z]+\/|base64,/i;
 
 const EMAIL = /(?<![A-Za-z0-9._%+-])([A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9_%+-])?)@((?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,40}[A-Za-z0-9])?\.){1,5}([A-Za-z]{2,24}))(?![A-Za-z0-9-])/g;
 const FILE_SUFFIX = new Set([
@@ -198,6 +201,9 @@ function* securityCandidates(text: string, path: string): Generator<Candidate> {
     if (!define && /\s/.test(value)) continue;
     if (!quoted && /^(?:[A-Za-z_]\w*(?:\.\w+)+\(?.*|[A-Za-z_]\w*\(.*|\/[\w./-]+|https?:\/\/.*|[a-z]+(?:[-_][a-z]+)*)$/.test(value)) continue;
     if (quoted && !define && /^(?:https?:\/\/|\.{0,2}\/|[a-z]+(?:[-_.: ][a-z]+)+$|[A-Z]+(?:_[A-Z]+)+$|[A-Z][a-z]+$)/.test(value)) continue;
+    // Tokens almost always contain digits. Words here are modes such as credentials: "include".
+    if (/(?:token|credentials?)[A-Za-z0-9_]*$/i.test(name) && !/(?:pass|secret|key)/i.test(name) && !/\d/.test(value)) continue;
+    if (/^[\^~<>=v]*\d+\.\d+[\w.-]*$/.test(value)) continue;
     // A value equal to its own name is a label such as `token: "token"`.
     if (value.toLowerCase().replace(/[_-]/g, "") === name.toLowerCase().replace(/[_-]/g, "")) continue;
     const { start, end } = fromMatch(match, quoted ? 3 : 2);
@@ -207,7 +213,7 @@ function* securityCandidates(text: string, path: string): Generator<Candidate> {
   if (ext !== "svg" && !HASH_CONTEXT.test(text)) {
     for (const match of text.matchAll(ENTROPY_TOKEN)) {
       const value = match[0];
-      if (isPlaceholder(value) || !isHighEntropy(value)) continue;
+      if (isPlaceholder(value) || KNOWN_ALPHABET.test(value) || WORDS.test(value) || !isHighEntropy(value)) continue;
       // Paths and URLs use the same alphabet as base64.
       if (value.split("/").length > 3 && value.split("/").every((part) => part.length < 24)) continue;
       yield { ruleId: "security/high-entropy-string", rank: 9, start: match.index, end: match.index + value.length, evidence: mask("random-looking string", value), secrets: [{ value, label: "random-looking string" }] };

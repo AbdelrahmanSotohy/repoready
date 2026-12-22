@@ -44,7 +44,7 @@ export function buildChecklist({ findings, paths, manifests, readme, license, ha
     item("usage", "README explains usage", readme?.hasUsage ? "done" : "missing", readme?.hasUsage ? "Found a matching section" : "Add a Usage section with an example"),
     item("links", "README links and images work", !readme ? "review" : broken > 0 ? "missing" : "done", !readme ? "No README to check" : broken > 0 ? `${plural(broken, "broken reference")}` : "Every relative link and image exists"),
     item("screenshots", "README shows a screenshot", (readme?.imageCount ?? 0) > 0 ? (rule("documentation/missing-image") > 0 ? "missing" : "done") : "review",
-      (readme?.imageCount ?? 0) > 0 ? `${plural(readme?.imageCount ?? 0, "image")} referenced` : "Optional. Useful for anything with a visible interface"),
+      rule("documentation/missing-image") > 0 ? "A referenced image does not exist" : (readme?.imageCount ?? 0) > 0 ? `${plural(readme?.imageCount ?? 0, "image")} referenced` : "Optional. Useful for anything with a visible interface"),
     item("license", "License chosen", hasLicenseFile ? (license ? "done" : "review") : "missing", hasLicenseFile ? (license ? `Text matches ${license}` : "License text not recognized") : "Add a LICENSE file"),
     item("gitignore", ".gitignore covers this project", rule("hygiene/gitignore-missing") > 0 ? "missing" : rule("hygiene/gitignore-incomplete") > 0 ? "review" : "done",
       rule("hygiene/gitignore-missing") > 0 ? "Add a .gitignore" : rule("hygiene/gitignore-incomplete") > 0 ? "Some patterns are missing" : "Covers the usual files"),

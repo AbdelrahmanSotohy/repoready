@@ -32,41 +32,41 @@ export function buildFolder(path: string): string | null {
 }
 
 /** Path rules that say a file should not be published because of what it is. */
-export function sensitiveFileRule(path: string): { ruleId: string; what: string } | null {
+export function sensitiveFileRule(path: string): string | null {
   const name = basename(path).toLowerCase();
   const ext = extension(path);
   const template = /(?:example|sample|template|dist|defaults?)(?:\.|$)/.test(name);
-  if (/^\.env(?:\..+)?$|^[^.]+\.env$/.test(name)) return template ? null : { ruleId: "security/env-file", what: "environment file" };
+  if (/^\.env(?:\..+)?$|^[^.]+\.env$/.test(name)) return template ? null : "security/env-file";
   if (["pem", "key", "p12", "pfx", "jks", "keystore", "ppk", "p8", "asc", "kdbx", "ovpn", "mobileprovision"].includes(ext) || /^id_(?:rsa|dsa|ecdsa|ed25519)$/.test(name)) {
-    return template ? null : { ruleId: "security/key-file", what: "key or certificate file" };
+    return template ? null : "security/key-file";
   }
   if (
     !template &&
     (/^(?:\.netrc|_netrc|\.pgpass|\.htpasswd|\.git-credentials|\.npmrc\.local|\.dockercfg|credentials|wp-config\.php|secrets?\.h)$/.test(name) ||
       /^(?:.*[-_.])?(?:credentials?|secrets?|service[-_]?account|client[-_]secret|passwords?|adminsdk)(?:[-_.].*)?\.(?:json|ya?ml|txt|csv|xml|ini|xlsx?|docx?|toml|properties)$/.test(name))
   ) {
-    return { ruleId: "security/credential-file", what: "credential-like file name" };
+    return "security/credential-file";
   }
-  if (["db", "sqlite", "sqlite3", "mdb", "accdb", "rdb", "dump", "bak.sql"].includes(ext) && name !== "thumbs.db") return { ruleId: "security/database-file", what: "local database" };
+  if (["db", "sqlite", "sqlite3", "mdb", "accdb", "rdb", "dump", "bak.sql"].includes(ext) && name !== "thumbs.db") return "security/database-file";
   if (ext === "har" || /^(?:cookies(?:\.(?:txt|json|sqlite))?|login data|web data|storage[-_]?state\.json|.*\.session(?:-journal)?|places\.sqlite|key4\.db)$/.test(name)) {
-    return { ruleId: "security/browser-session-file", what: "browser or session data" };
+    return "security/browser-session-file";
   }
   return null;
 }
 
-export function junkFileRule(path: string): { ruleId: string; what: string } | null {
+export function junkFileRule(path: string): string | null {
   const name = basename(path);
   const lower = name.toLowerCase();
   const ext = extension(path);
   if ([".ds_store", "thumbs.db", "desktop.ini", "ehthumbs.db", ".spotlight-v100", ".trashes"].includes(lower) || name.startsWith("._") || path.split("/").includes("__MACOSX")) {
-    return { ruleId: "hygiene/os-junk", what: "operating system file" };
+    return "hygiene/os-junk";
   }
-  if (ext === "log" || /^(?:npm|yarn|pnpm)-(?:debug|error)\.log/.test(lower)) return { ruleId: "hygiene/log-file", what: "log file" };
+  if (ext === "log" || /^(?:npm|yarn|pnpm)-(?:debug|error)\.log/.test(lower)) return "hygiene/log-file";
   if (/~$/.test(name) || name.startsWith("~$") || ["bak", "old", "orig", "swp", "swo", "tmp", "temp"].includes(ext) || /[- (]copy(?: ?\(\d+\)|\))?\.[a-z0-9]+$/i.test(name)) {
-    return { ruleId: "hygiene/backup-file", what: "backup or temporary file" };
+    return "hygiene/backup-file";
   }
-  if (["pyc", "pyo"].includes(ext)) return { ruleId: "hygiene/cache-folder", what: "compiled Python file" };
-  if (ARCHIVES.has(ext)) return { ruleId: "hygiene/nested-archive", what: "archive file" };
+  if (["pyc", "pyo"].includes(ext)) return "hygiene/cache-folder";
+  if (ARCHIVES.has(ext)) return "hygiene/nested-archive";
   return null;
 }
 

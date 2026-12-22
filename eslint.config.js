@@ -34,6 +34,7 @@ export default tseslint.config(
   {
     files: ["src/web/**/*.tsx"],
     ...jsxA11y.flatConfigs.recommended,
+    rules: { ...jsxA11y.flatConfigs.recommended.rules, "jsx-a11y/label-has-associated-control": ["error", { depth: 4 }] },
   },
   {
     files: ["src/web/**/*.{ts,tsx}"],

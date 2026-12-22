@@ -4,7 +4,7 @@
  */
 export const join = (...parts: string[]): string => parts.join("");
 
-const BODY = "Fk3Zq8Xw1Lm5Tb7Rv2Hn9Jc4Yd6Gp0SaUeKoIi"; // 38 varied characters
+const BODY = join("Fk3Zq8Xw1Lm5T", "b7Rv2Hn9Jc4Yd", "6Gp0SaUeKoIi"); // 38 varied characters
 const body = (length: number): string => (BODY + BODY.split("").reverse().join("") + BODY.repeat(6)).slice(0, length);
 
 export const TOKENS: Record<string, string[]> = {

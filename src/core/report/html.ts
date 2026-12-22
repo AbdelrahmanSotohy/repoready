@@ -23,6 +23,11 @@ function evidence(text: string): string {
   return splitEvidence(text).map((part) => (part.masked ? `<mark>${escapeHtml(part.text)}</mark>` : escapeHtml(part.text))).join("");
 }
 
+/** Turns `code` in RepoReady's own fixed texts into elements. */
+function code(text: string): string {
+  return escapeHtml(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
 /** A single file with no scripts and no external requests. */
 export function toHtml(report: Report): string {
   const h = escapeHtml;
@@ -33,7 +38,7 @@ export function toHtml(report: Report): string {
 <h3><span class="sev ${finding.severity}">${SEVERITY_LABEL[finding.severity]}</span> ${h(finding.title)}</h3>
 <p><code>${h(location(finding))}</code>${finding.additionalMatches > 0 ? ` <span class="soft">and ${finding.additionalMatches} more in this file</span>` : ""}</p>
 <p class="evidence">${evidence(finding.evidence)}</p>
-<p>${h(finding.remediation)}</p>
+<p>${code(finding.remediation)}</p>
 <p class="soft">${finding.ruleId}, ${finding.confidence} confidence</p>
 </article>`,
     )

@@ -165,12 +165,12 @@ export async function audit(source: ProjectSource, options: AuditOptions): Promi
       return skip(file, "personal-rule-pack");
     }
     const sensitive = sensitiveFileRule(path);
-    if (sensitive) drafts.push({ ruleId: sensitive.ruleId, path, evidence: `${sensitive.what}, ${formatBytes(size)}. Contents are not shown`, git });
+    if (sensitive) drafts.push({ ruleId: sensitive, path, evidence: `${formatBytes(size)}, contents are not shown`, git });
     if (git === "ignored" && !options.includeIgnored) return skip(file, "git-ignored");
     checkName(path, git);
     if (git !== "ignored") {
       const junk = junkFileRule(path);
-      if (junk && !sensitive) drafts.push({ ruleId: junk.ruleId, path, evidence: `${junk.what}, ${formatBytes(size)}`, git });
+      if (junk && !sensitive) drafts.push({ ruleId: junk, path, evidence: formatBytes(size), git });
       if (size > GITHUB_LIMIT) drafts.push({ ruleId: "hygiene/exceeds-github-limit", path, evidence: formatBytes(size), git });
       else if (size >= limits.largeFileBytes) drafts.push({ ruleId: "hygiene/large-file", path, evidence: `${formatBytes(size)}, threshold ${formatBytes(limits.largeFileBytes)}`, git });
     }
@@ -339,7 +339,6 @@ export async function audit(source: ProjectSource, options: AuditOptions): Promi
     })),
     checklist: { ...checklist, suggestedDescription: redactor.clean(checklist.suggestedDescription) },
     notes: [
-      "Only the current files were scanned. Earlier versions in git history were not checked.",
       "A clean report means no rule matched. It does not prove that the project contains nothing sensitive.",
       ...(personal ? [`Your personal rule pack was used (${plural(personal.rules.length, "entry", "entries")}).`] : []),
       ...(unused > 0 ? [`${plural(unused, "suppression")} in the config file did not match anything and can be removed.`] : []),

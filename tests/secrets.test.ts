@@ -46,7 +46,7 @@ describe("credential patterns", () => {
   it("finds Wi-Fi passwords in sketches", () => {
     expect(ids(`WiFi.begin("HomeNet", "${FAKE.password}");`, "main.ino")).toEqual(["security/wifi-credentials"]);
     expect(ids(`WiFi.begin(ssid, password);`, "main.ino")).toEqual([]);
-    expect(ids(`#define WIFI_PASSWORD "two words here"`, "config.h")).toEqual(["security/sensitive-assignment"]);
+    expect(ids(`#define WIFI_PASSWORD "${join("two ", "words ", "here")}"`, "config.h")).toEqual(["security/sensitive-assignment"]);
   });
 });
 
@@ -75,6 +75,9 @@ describe("sensitive assignments", () => {
     ["app.ts", `tokenType: "bearer-token"`],
     ["app.ts", `const maxTokens = "4096000"`],
     ["app.ts", `secretary: "Someone Else"`],
+    ["app.ts", `fetch(url, { credentials: "include" })`],
+    ["app.ts", `lastToken = "?InterpolationInTemplate"`],
+    ["package.json", `"@scope/canceltoken": "^1.0.0"`],
     ["app.py", `password = os.environ["DB_PASSWORD"]`],
     ["conf.yml", `password: \${DB_PASSWORD}`],
     ["ci.yml", `token: \${{ secrets.DEPLOY_TOKEN }}`],
@@ -112,14 +115,14 @@ describe("entropy", () => {
   it("uses the threshold as an inclusive limit", () => {
     // 24 characters: 21 single ones and one repeated three times gives about 4.39 bits.
     const below = "aaabcdefgABCDEFG12345678";
-    const above = "zabcdefghABCDEFGH1234567";
+    const above = join("zabcdefgh", "ABCDEFGH", "1234567");
     expect(shannonEntropy(below)).toBeLessThan(BASE64_THRESHOLD);
     expect(isHighEntropy(below)).toBe(false);
     expect(shannonEntropy(above)).toBeGreaterThanOrEqual(BASE64_THRESHOLD);
     expect(isHighEntropy(above)).toBe(true);
   });
 
-  const random = "q7Zp2Lk9Xv4Rb8Nc1Wd6Ty3Hf5Jg0Ms";
+  const random = join("q7Zp2Lk9Xv4R", "b8Nc1Wd6Ty3", "Hf5Jg0Ms");
   it("reports random strings with low confidence", () => {
     expect(ids(`const blob = "${random}"`)).toEqual(["security/high-entropy-string"]);
   });
@@ -128,6 +131,9 @@ describe("entropy", () => {
     ["a hash", `sha256: "${"0123456789abcdef".repeat(4)}"`],
     ["an integrity value", `integrity="sha512-${random}"`],
     ["a data URI", `src="data:image/png;base64,${random}"`],
+    ["an alphabet", `const CHARS = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijk"`],
+    ["an identifier made of words", `"Importing_a_JSON_file_into_an_ECMAScript_module_123"`],
+    ["a named hash", `"baseHash": "89ba57fa07876230a8da067603e79e30281af544"`],
     ["a long identifier", `someVeryLongFunctionNameThatKeepsGoing1()`],
     ["a path", `"src/components/Button2/Icon3/Large4/index"`],
   ])("ignores %s", (_, text) => {

@@ -13,7 +13,7 @@ describe("email addresses", () => {
     expect(match?.evidence).toBe(`‹email address · ${FAKE.email.length} chars›`);
   });
 
-  it.each(["you@example.com", "test@sub.example.org", "a@b.test", "icon@2x.png", "1234+user@users.noreply.github.com", "git@github.com:a/b.git", "your.name@company.com", "@scope/package", "pkg@1.2.3"])("ignores %s", (text) => {
+  it.each(["you@example.com", "test@sub.example.org", "a@b.test", "icon@2x.png", "1234+user@users.noreply.github.com", "git@github.com:a/b.git", join("your.name", "@company.com"), "@scope/package", "pkg@1.2.3"])("ignores %s", (text) => {
     expect(ids(text)).toEqual([]);
   });
 });

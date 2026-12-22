@@ -41,7 +41,7 @@ export function toMarkdown(report: Report): string {
       `- Where: ${e(location(finding))}${more(finding)}`,
       `- Evidence: ${e(finding.evidence)}`,
       `- Rule: ${finding.ruleId} (${finding.confidence} confidence)`,
-      `- Fix: ${e(finding.remediation)}`,
+      `- Fix: ${finding.remediation}`,
       "",
     );
   }
