@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 
 const DEMO = "http://127.0.0.1:4188/repoready/";
-test.describe.configure({ mode: "parallel" });
 const ROUTES = ["overview", "findings", "inventory", "checklist", "export"];
 
 test("runs the real rules in the browser without network requests", async ({ page }) => {

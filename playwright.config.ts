@@ -7,6 +7,7 @@ export default defineConfig({
   testDir: "tests/e2e",
   timeout: 30_000,
   forbidOnly: Boolean(process.env["CI"]),
+  fullyParallel: true,
   workers: 4,
   reporter: "list",
   use: { ...devices["Desktop Chrome"], ...(channel ? { channel } : {}), trace: "off", screenshot: "off" },
