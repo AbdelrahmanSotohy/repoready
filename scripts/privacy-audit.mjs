@@ -9,7 +9,7 @@ import { inflateRawSync } from "node:zlib";
 
 const failures = [];
 const CHECKS = [
-  ["email address", /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi, (hit) => /@(?:[\w-]+\.)*example\.(?:com|org|invalid)(?:\.txt)?$|@example\.invalid$|\.test$|^noreply@anthropic\.com$|@users\.noreply\.github\.com$|\.(?:png|tgz|git)$|^git@github\.com$/i.test(hit)],
+  ["email address", /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi, (hit) => /@(?:[\w-]+\.)*example\.(?:com|org|invalid)(?:\.txt)?$|@example\.invalid$|\.test$|^noreply@anthropic\.com$|@users\.noreply\.github\.com$|\.(?:png|tgz|git|js)$|^git@github\.com$/i.test(hit)],
   ["Windows user path", /[a-z]:[\\/]+users[\\/]+([^\\/\s"'`<>|]+)/gi, (hit) => /users[\\/]+(?:$|public$|someone$|%username%$|\[|\()/i.test(hit)],
   ["macOS or Linux home path", /(?<![\w.])\/(?:Users|home)\/([A-Za-z][\w.-]+)\//g, (hit) => /\/(?:runner|name|about|dashboard)\/$/.test(hit)],
   ["phone number", /(?<![\w.+])(?:\+|00)\d{1,3}[ .-]?\d{1,3}[ .-]?\d{3}[ .-]?\d{3,4}(?!\w)|(?<![\w.])05\d[ .-]?\d{3}[ .-]?\d{4}(?!\w)/g, (hit) => /(?:0{6}|555 01\d\d)$|^\+?971 50 000 0000$/.test(hit)],
