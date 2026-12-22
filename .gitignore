@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-demo/
+coverage/
+
+# Test output
+test-results/
+playwright-report/
+.tmp/
+
+# Logs and caches
+*.log
+.cache/
+*.tsbuildinfo
+.eslintcache
+
+# Secrets and personal data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+repoready.personal.json
+
+# Reports and packaged source
+/repoready.zip
+/repoready-report.*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.claude/
