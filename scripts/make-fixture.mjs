@@ -19,7 +19,7 @@ export function writeFixture(target, { git = false } = {}) {
   if (!git) return;
   // Fixed identity and no user settings, so nothing personal enters the fixture.
   const env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(target, "no-such-file"), GIT_CONFIG_NOSYSTEM: "1" };
-  const run = (...args) => execFileSync("git", ["-c", "user.name=Demo", "-c", "user.email=demo@example.com", ...args], { cwd: target, env, stdio: "ignore" });
+  const run = (...args) => execFileSync("git", ["-c", "user.name=Demo", "-c", "user.email=demo", ...args], { cwd: target, env, stdio: "ignore" });
   const staged = files.filter((file) => file.staged).map((file) => file.path);
   run("init", "-b", "main");
   run("add", "--", ...files.filter((file) => file.git === "tracked" && !file.staged).map((file) => file.path), "server/__pycache__");

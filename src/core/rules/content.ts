@@ -120,7 +120,7 @@ export function isLockfile(path: string): boolean {
 function isFictionalEmail(local: string, domain: string, tld: string): boolean {
   let host = domain.toLowerCase();
   if (FILE_SUFFIX.has(tld.toLowerCase())) {
-    // icon@2x.png is a file, but name@example.com.txt is a file named after an address.
+    // "2x.png" is a file ending, but in "example.com.txt" a real domain comes before the ending.
     host = host.slice(0, host.lastIndexOf("."));
     if (!/\.(?:com|net|org|edu|gov|mil|info|io|dev|app|ai|co|[a-z]{2})$/.test(host)) return true;
   }

@@ -4,6 +4,8 @@ Run on 22 December 2026 with Windows 11, Node.js 24.14.0, npm 11.9.0, git 2.48.1
 
 Every check was run twice: in the repository, and in a clean folder extracted from the source zip after `npm ci`. The results were the same.
 
+On 29 December 2026, after adding the project links and removing example email addresses, every check was run again in the repository only, with the same results.
+
 | Check | Command | Result |
 | --- | --- | --- |
 | Lint | `npm run lint` | Passed, 0 errors and 0 warnings |

@@ -39,7 +39,7 @@ export function tempProject(files: Record<string, string | Uint8Array>): string 
 
 export function git(folder: string, ...args: string[]): void {
   const env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(folder, "..", "no-global-config"), GIT_CONFIG_NOSYSTEM: "1" };
-  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main", ...args], { cwd: folder, env, stdio: "ignore" });
+  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main", ...args], { cwd: folder, env, stdio: "ignore" });
 }
 
 export const GOOD_README = `# Sample tool

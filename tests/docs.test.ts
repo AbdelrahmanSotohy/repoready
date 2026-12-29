@@ -26,7 +26,7 @@ describe("README", () => {
 <img alt="x" src="docs/html.png">
 [ref]: docs/ref.md
 [Space](docs/with%20space.md) [Case](docs/GUIDE.md) [Folder](docs/) [Ignored](local.md)
-[Web](https://example.com) [Mail](mailto:a@example.com) [Anchor](#usage) [Issues](../../issues)
+[Web](https://example.com) [Mail](mailto:team) [Anchor](#usage) [Issues](../../issues)
 \`[code](nope.md)\`
 \`\`\`
 [fenced](nope.md)

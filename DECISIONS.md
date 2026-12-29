@@ -53,4 +53,4 @@ Choices made while building RepoReady, with the reason for each.
 
 ## Repository
 
-- **Commits use the author name and a non-routable address** (`noreply@example.invalid`) so that no private email address enters the history.
+- **Commits use the author name and a placeholder address that cannot receive mail** so that no private email address enters the history.

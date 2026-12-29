@@ -106,7 +106,7 @@ Create `repoready.personal.json` in the project you check, or anywhere else and 
 {
   "usernames": ["my-windows-name"],
   "strings": ["Name of a private folder"],
-  "emails": ["me@example.com"],
+  "emails": ["your email address"],
   "paths": ["OneDrive - My University"],
   "idFormats": ["S########"],
   "phoneFormats": ["05#-###-####"]
