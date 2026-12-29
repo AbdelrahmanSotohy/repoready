@@ -7,10 +7,11 @@ import { decodeText } from "../core/text.ts";
 import { ScanProblem, type Config, type Limits, type ProjectSource, type Report } from "../core/types.ts";
 import { openFolder, resolveRoot } from "./folder.ts";
 import type { GitResult } from "./git.ts";
-import { openZip } from "./zip.ts";
+import { openZip, type ZipBytes } from "./zip.ts";
 
 export interface ScanRequest {
-  target: string;
+  /** Path of a folder or zip, or a zip that is already in memory. */
+  target: string | ZipBytes;
   /** Path of a personal rule pack. The project's own pack is used when this is missing. */
   personal?: string;
   config?: string;
@@ -60,11 +61,13 @@ export async function isZip(target: string): Promise<boolean> {
 
 /** Scans a folder or zip and returns the redacted report. */
 export async function scan(request: ScanRequest): Promise<Report> {
-  const zip = await isZip(request.target);
-  const root = zip ? path.resolve(request.target) : await resolveRoot(request.target);
+  const { target } = request;
+  const zip = typeof target !== "string" || (await isZip(target));
+  const archive = typeof target === "string" ? path.resolve(target) : target;
+  const root = zip || typeof target !== "string" ? "" : await resolveRoot(target);
   let config: Config = request.config ? parseConfig(await readSettings(request.config, "config file")) : defaultConfig();
   const open = async (): Promise<{ source: ProjectSource; close: () => Promise<void> }> =>
-    zip ? openZip(root, config) : { source: await openFolder(root, { config, includeIgnored: request.includeIgnored ?? false, ...(request.git ? { git: request.git } : {}) }), close: () => Promise.resolve() };
+    zip ? openZip(archive, config) : { source: await openFolder(root, { config, includeIgnored: request.includeIgnored ?? false, ...(request.git ? { git: request.git } : {}) }), close: () => Promise.resolve() };
 
   let opened = await open();
   try {

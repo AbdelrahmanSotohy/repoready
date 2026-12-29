@@ -26,7 +26,12 @@ Choices made while building RepoReady, with the reason for each.
 - **ID formats are templates, not regular expressions.** `@########` cannot stall the scanner the way a hostile pattern could.
 - **Evidence is built from labels and lengths**, never from the source line. Every matched value is also registered with a central redactor that cleans paths, project names, dependency names and the suggested description.
 - **`--output` and `--out` refuse locations inside the audited project**, so "never modifies the project" has no exceptions.
-- **The dashboard cannot choose a folder.** The path comes from the command line, so there is no endpoint that takes a path. Downloads are created in the browser from the preview text.
+- **The dashboard cannot choose a path.** A folder comes from the command line, so there is no endpoint that takes a path.
+- **A zip can be opened in the dashboard.** The browser sends the bytes, not a path, to the local server, which needs the same session key, Origin and Host checks as every other request. The bytes are kept in memory for one scan, one file at a time and up to 256 MB, and go through the same zip limits as on the command line. The file name is only shown, after redaction. "Scan again" is not offered for such a zip, because the page cannot see later changes to the file.
+- **Folders cannot be dropped.** A browser would have to read every file itself, without git, so the result would be worse than with the command line.
+- **A busy default port is not an error.** RepoReady takes a free one, unless `--port` asks for a certain port.
+- **`--open` starts the default browser** with a fixed system program and the link as an argument, without a shell. `src/server/open-link.ts` is the only file besides the git module that may start a process.
+- **Downloads** are created in the browser from the preview text.
 - **The session key is in the link fragment**, which browsers do not send to servers.
 
 ## Rules and score

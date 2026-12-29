@@ -107,8 +107,14 @@ describe("no output contains a raw value", () => {
   it("dashboard API", async () => {
     const target = tempProject(leakyFiles());
     const assets = tempProject({ "index.html": "<!doctype html>" });
-    const server = await startServer({ scan: () => scan({ target }), port: 0, assets });
+    const server = await startServer({ scan: () => scan({ target }), scanZip: (zip) => scan({ target: zip }), port: 0, assets });
     try {
+      // The name of an opened zip is private data too.
+      const zip = makeZip(Object.entries(leakyFiles()).map(([name, data]) => ({ name, data })));
+      const opened = await fetch(`http://127.0.0.1:${server.port}/api/open`, { method: "POST", body: new Uint8Array(zip), headers: { authorization: `Bearer ${server.token}`, "x-file-name": encodeURIComponent(`${FAKE.email} ${FAKE.uaePhone}.zip`) } });
+      expect(opened.status).toBe(200);
+      expectNoLeak(await opened.text(), "open");
+      expectNoLeak(await (await fetch(`http://127.0.0.1:${server.port}/api/export?format=md`, { headers: { authorization: `Bearer ${server.token}` } })).text(), "export of an opened zip");
       for (const [method, route] of [["GET", "report"], ["POST", "rescan"], ["GET", "export?format=md"], ["GET", "export?format=json"], ["GET", "export?format=html"], ["GET", "export?format=svg"], ["GET", `x?${FAKE.password}`]] as const) {
         const response = await fetch(`http://127.0.0.1:${server.port}/api/${route}`, { method, headers: { authorization: `Bearer ${server.token}` } });
         expectNoLeak(await response.text(), route);

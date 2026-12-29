@@ -1,16 +1,21 @@
 import type { ReportFormat } from "../core/report/index.ts";
-import type { Report } from "../core/types.ts";
+import type { Report, Session } from "../core/types.ts";
 
 export type ExportFormat = ReportFormat | "svg";
 
 /** Where the dashboard gets its data: the local server, or the engine itself in the demo. */
 export interface DataSource {
   demo: boolean;
-  load(): Promise<Report>;
-  rescan(): Promise<Report>;
+  load(): Promise<Session>;
+  /** Scans the project from the command line again. */
+  rescan(): Promise<Session>;
+  /** Scans a zip from this computer. The demo cannot do this. */
+  open?(file: File): Promise<Session>;
   export(format: ExportFormat): Promise<string>;
 }
 
+/** The server has the same limit. Checking it here avoids sending a file that will be refused. */
+const MAX_ZIP_BYTES = 256 * 1024 * 1024;
 const STORAGE_KEY = "repoready-session";
 
 /** Takes the session key out of the address bar, so it is not kept in history or copied by accident. */
@@ -25,12 +30,12 @@ function takeKey(): string {
 
 export function serverSource(): DataSource {
   const key = takeKey();
-  const call = async <T>(path: string, method = "GET"): Promise<T> => {
+  const call = async <T>(path: string, method = "GET", extra: { body?: Blob; headers?: Record<string, string> } = {}): Promise<T> => {
     let response: Response;
     try {
-      response = await fetch(path, { method, headers: { authorization: `Bearer ${key}` } });
+      response = await fetch(path, { method, headers: { authorization: `Bearer ${key}`, ...extra.headers }, ...(extra.body ? { body: extra.body } : {}) });
     } catch {
-      throw new Error("The RepoReady server is not running. Start it again with `repoready serve <folder>` and open the new link.");
+      throw new Error("The RepoReady server is not running. Start it again and open the new link.");
     }
     const body = (await response.json()) as T & { error?: string };
     if (!response.ok) throw new Error(body.error ?? "The request failed.");
@@ -38,8 +43,15 @@ export function serverSource(): DataSource {
   };
   return {
     demo: false,
-    load: () => call<Report>("/api/report"),
-    rescan: () => call<Report>("/api/rescan", "POST"),
+    load: () => call<Session>("/api/report"),
+    rescan: () => call<Session>("/api/rescan", "POST"),
+    open: async (file) => {
+      if (!/\.zip$/i.test(file.name)) throw new Error("Only .zip files can be opened here. Right-click a folder in File Explorer and choose Compress to make one.");
+      if (file.size > MAX_ZIP_BYTES) throw new Error("This zip is larger than 256 MB. Start RepoReady with its path instead: repoready serve <zip>");
+      // Reading it here first gives a clear message when the file was moved or is locked.
+      const body = new Blob([await file.arrayBuffer().catch(() => { throw new Error("The file could not be read. Check that it still exists and is not open in another program."); })]);
+      return call<Session>("/api/open", "POST", { body, headers: { "content-type": "application/zip", "x-file-name": encodeURIComponent(file.name) } });
+    },
     export: async (format) => (await call<{ content: string }>(`/api/export?format=${format}`)).content,
   };
 }
@@ -53,19 +65,20 @@ export async function demoDataSource(): Promise<DataSource> {
     import("../core/report/badge.ts"),
   ]);
   let current: Report | null = null;
-  const run = async (): Promise<Report> => {
+  const run = async (): Promise<Session> => {
     const source = demoSource();
     const file = source.files.find((entry) => entry.path === CONFIG_FILE);
     const config = parseConfig(file ? new TextDecoder().decode(await file.load()) : "{}");
     current = await audit(source, { config, generatedAt: new Date().toISOString() });
-    return current;
+    return { report: current, start: "shown" };
   };
   return {
     demo: true,
     load: run,
     rescan: run,
     export: async (format) => {
-      const report = current ?? (await run());
+      if (!current) await run();
+      const report = current as Report;
       return format === "svg" ? toBadge(report) : renderReport(report, format);
     },
   };

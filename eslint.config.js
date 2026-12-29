@@ -26,9 +26,9 @@ export default tseslint.config(
     },
   },
   {
-    // Only the git module may start a process, and only without a shell.
+    // Only the git module and the one that opens the browser may start a process, and only without a shell.
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/node/git.ts"],
+    ignores: ["src/node/git.ts", "src/server/open-link.ts"],
     rules: { "no-restricted-imports": ["error", { paths: ["node:child_process", "child_process"] }] },
   },
   {

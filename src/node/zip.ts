@@ -1,4 +1,4 @@
-import { open, type FileHandle } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import path from "node:path";
 import { crc32, inflateRaw, constants as zlib } from "node:zlib";
 import { skippedFolder } from "../core/rules/files.ts";
@@ -12,6 +12,31 @@ export const ZIP_LIMITS = {
   maxRatio: 200,
   ratioFloor: 1024 * 1024,
 } as const;
+
+/** A zip that is already in memory, such as one dropped on the dashboard. */
+export interface ZipBytes {
+  name: string;
+  bytes: Uint8Array;
+}
+
+/** The part of a file handle that the reader needs, so that bytes in memory work the same way. */
+interface Archive {
+  read: (buffer: Uint8Array, offset: number, length: number, position: number) => Promise<{ bytesRead: number }>;
+  stat: () => Promise<{ size: number }>;
+  close: () => Promise<void>;
+}
+
+function inMemory(bytes: Uint8Array): Archive {
+  return {
+    read: (buffer, offset, length, position) => {
+      const part = bytes.subarray(position, position + length);
+      buffer.set(part, offset);
+      return Promise.resolve({ bytesRead: part.length });
+    },
+    stat: () => Promise.resolve({ size: bytes.length }),
+    close: () => Promise.resolve(),
+  };
+}
 
 interface Entry {
   name: string;
@@ -33,7 +58,7 @@ export function safeEntryName(name: string): string | null {
   return parts.join("/");
 }
 
-async function readAt(handle: FileHandle, position: number, length: number): Promise<Buffer> {
+async function readAt(handle: Archive, position: number, length: number): Promise<Buffer> {
   const buffer = Buffer.alloc(length);
   let done = 0;
   while (done < length) {
@@ -44,7 +69,7 @@ async function readAt(handle: FileHandle, position: number, length: number): Pro
   return buffer;
 }
 
-async function readDirectory(handle: FileHandle, size: number, maxEntries: number): Promise<{ entries: Entry[]; total: number }> {
+async function readDirectory(handle: Archive, size: number, maxEntries: number): Promise<{ entries: Entry[]; total: number }> {
   if (size < 22) throw new ScanProblem("The file is not a zip archive.");
   const tailLength = Math.min(size, 22 + 0xffff);
   const tail = await readAt(handle, size - tailLength, tailLength);
@@ -95,7 +120,7 @@ function inflate(data: Buffer, maxOutputLength: number, partial: boolean): Promi
   });
 }
 
-async function readEntry(handle: FileHandle, archiveSize: number, entry: Entry, head?: number): Promise<Uint8Array> {
+async function readEntry(handle: Archive, archiveSize: number, entry: Entry, head?: number): Promise<Uint8Array> {
   const local = await readAt(handle, entry.offset, 30);
   if (local.readUInt32LE(0) !== 0x04034b50) throw new ScanProblem("An archive entry is damaged.", "unreadable");
   const start = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
@@ -119,10 +144,10 @@ export interface OpenZip {
 }
 
 /** Reads a zip in memory, one entry at a time. Nothing is extracted to disk. */
-export async function openZip(file: string, config: Config): Promise<OpenZip> {
-  let handle: FileHandle;
+export async function openZip(file: string | ZipBytes, config: Config): Promise<OpenZip> {
+  let handle: Archive;
   try {
-    handle = await open(file, "r");
+    handle = typeof file === "string" ? await open(file, "r") : inMemory(file.bytes);
   } catch {
     throw new ScanProblem("The zip file does not exist or cannot be opened.");
   }
@@ -181,7 +206,7 @@ export async function openZip(file: string, config: Config): Promise<OpenZip> {
     skipped.push(...folders.values());
     return {
       source: {
-        name: path.basename(file).replace(/\.zip$/i, "") || "archive",
+        name: path.basename(typeof file === "string" ? file : file.name).replace(/\.zip$/i, "") || "archive",
         kind: "zip",
         files,
         skipped,

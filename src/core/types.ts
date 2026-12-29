@@ -220,3 +220,9 @@ export class ScanProblem extends Error {
     this.reason = reason;
   }
 }
+
+/** What the dashboard shows. `start` is the project that was named on the command line. */
+export interface Session {
+  report: Report | null;
+  start: "shown" | "hidden" | "none";
+}

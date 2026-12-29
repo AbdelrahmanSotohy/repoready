@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import type { Report } from "../core/types.ts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Session } from "../core/types.ts";
+import { OpenZip, Start, useDrop } from "./OpenZip.tsx";
 import { PublishChecklist } from "./pages/Checklist.tsx";
 import { Export } from "./pages/Export.tsx";
 import { Findings } from "./pages/Findings.tsx";
@@ -24,25 +25,30 @@ function isTyping(target: EventTarget | null): boolean {
 
 export function App({ source }: { source: DataSource }) {
   const { page, params } = useRoute();
-  const [report, setReport] = useState<Report | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [error, setError] = useState<{ title: string; text: string } | null>(null);
+  const report = session?.report ?? null;
   const [busy, setBusy] = useState(true);
   const [theme, updateTheme] = useState<Theme>(currentTheme);
 
-  const settle = useCallback((request: Promise<Report>) => {
+  const settle = useCallback((request: Promise<Session>, title = "The report could not be loaded") => {
     request
       .then((next) => {
-        setReport(next);
+        setSession(next);
         setError(null);
       })
-      .catch((reason: unknown) => { setError(reason instanceof Error ? reason.message : "The scan failed."); })
+      .catch((reason: unknown) => { setError({ title, text: reason instanceof Error ? reason.message : "The scan failed." }); })
       .finally(() => { setBusy(false); });
   }, []);
   useEffect(() => { settle(source.load()); }, [source, settle]);
 
+  const wantsSearch = useRef(false);
   useEffect(() => {
     document.title = `${PAGES.find((entry) => entry.id === page)?.label ?? ""} · RepoReady`;
     scrollTo(0, 0);
+    // Effects run after the page is drawn, so the search field exists by now.
+    if (wantsSearch.current) document.getElementById("finding-search")?.focus();
+    wantsSearch.current = false;
   }, [page]);
 
   useEffect(() => {
@@ -52,8 +58,11 @@ export function App({ source }: { source: DataSource }) {
       if (target) location.hash = href(target.id);
       else if (event.key === "/") {
         event.preventDefault();
-        if (page !== "findings") location.hash = href("findings");
-        requestAnimationFrame(() => requestAnimationFrame(() => { document.getElementById("finding-search")?.focus(); }));
+        if (page === "findings") document.getElementById("finding-search")?.focus();
+        else {
+          wantsSearch.current = true;
+          location.hash = href("findings");
+        }
       }
     };
     addEventListener("keydown", onKey);
@@ -64,6 +73,16 @@ export function App({ source }: { source: DataSource }) {
     setBusy(true);
     settle(source.rescan());
   };
+  const openZip = useCallback((file: File): void => {
+    if (busy || !source.open) return;
+    setBusy(true);
+    settle(source.open(file).then((next) => {
+      // Filters of the previous project would hide findings of this one.
+      location.hash = href("overview");
+      return next;
+    }), "The zip could not be checked");
+  }, [busy, source, settle]);
+  const dragging = useDrop(source.open && session ? openZip : null);
   const toggleTheme = (): void => {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);
@@ -78,7 +97,7 @@ export function App({ source }: { source: DataSource }) {
       )}
       <header className="side">
         <p className="brand"><span aria-hidden="true" className="brand-mark" />RepoReady</p>
-        <nav aria-label="Pages">
+        <nav aria-label="Pages" hidden={!report}>
           <ul>
             {PAGES.map((entry, index) => (
               <li key={entry.id}>
@@ -98,16 +117,20 @@ export function App({ source }: { source: DataSource }) {
         {report && (
           <div className="project">
             <p><b>{report.project.name}</b><span>{KIND[report.project.kind]}, scanned <time dateTime={report.generatedAt}>{new Date(report.generatedAt).toLocaleString()}</time></span></p>
-            <button type="button" className="button" onClick={rescan} disabled={busy}>{busy ? "Scanning" : "Scan again"}</button>
+            <div className="project-actions">
+              {source.open && <OpenZip label="Open a zip" busy={busy} onFile={openZip} />}
+              {session && session.start !== "none" && <button type="button" className="button" onClick={rescan} disabled={busy}>{busy ? "Scanning" : session.start === "shown" ? "Scan again" : "Back to first project"}</button>}
+            </div>
           </div>
         )}
         {error && (
           <div className="problem-box" role="alert">
-            <p className="empty-title">The report could not be loaded</p>
-            <p>{error}</p>
+            <p className="empty-title">{error.title}</p>
+            <p>{error.text}</p>
           </div>
         )}
-        {!report && !error && <p className="loading" role="status">Scanning the project</p>}
+        {session && !report && <Start theme={theme} busy={busy} onFile={openZip} />}
+        {!session && !error && <p className="loading" role="status">Scanning the project</p>}
         {report && page === "overview" && <Overview report={report} theme={theme} />}
         {report && page !== "overview" && <div className="page">
         {page === "findings" && <Findings report={report} params={params} />}
@@ -116,6 +139,7 @@ export function App({ source }: { source: DataSource }) {
         {page === "export" && <Export report={report} source={source} params={params} />}
         </div>}
       </main>
+      {dragging && <div className="drop"><p>Drop the zip to check it</p></div>}
       <footer>
         <p>Runs on your computer. Files are read, never changed or uploaded. Press <kbd>1</kbd> to <kbd>5</kbd> to change page and <kbd>/</kbd> to search.</p>
       </footer>

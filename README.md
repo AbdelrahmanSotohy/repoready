@@ -33,6 +33,14 @@ Before every GitHub upload I went through the same list by hand: API keys, perso
 
 You need [Node.js](https://nodejs.org) 22.13 or newer. Git is optional but recommended.
 
+### Windows, without typing commands
+
+1. Double-click `Start RepoReady.cmd` in the RepoReady folder. The first start installs and builds RepoReady, which needs the internet and can take a few minutes.
+2. Your browser opens the dashboard. Drop a `.zip` of your project on the page, or choose one with the button.
+3. Close the black window when you are done.
+
+If you have the project as a git folder, the commands below give a better result, because RepoReady can then ask git which files would be published.
+
 ### Windows (PowerShell)
 
 Open PowerShell in the RepoReady folder:
@@ -70,7 +78,7 @@ node dist/cli/index.js scan .tmp/smart-plant-monitor
 
 ```text
 repoready scan <folder|zip>                     Check a project
-repoready serve <folder|zip>                    Open the local dashboard
+repoready serve [folder|zip]                    Open the local dashboard
 repoready clean-images <folder> --out <folder>  Write copies of photos without metadata
 repoready badge <folder|zip> --output <file>    Write a "Checked with RepoReady" SVG
 repoready rules                                 List every rule
@@ -88,7 +96,8 @@ repoready rules                                 List every rule
 | `--include-ignored` | Also read files that git ignores |
 | `--max-text-mb <n>` | Largest text file to read. Default: 2 |
 | `--large-file-mb <n>` | Report files from this size. Default: 10 |
-| `--port <n>` | Dashboard port. Default: 4177, `0` picks a free one |
+| `--port <n>` | Dashboard port. Default: 4177, or a free one when that is taken |
+| `--open` | Open the dashboard in your browser |
 
 | Exit code | Meaning |
 | --- | --- |
@@ -137,6 +146,8 @@ A suppression hides one rule at one path and needs a reason. Paths may use `*` a
 ![A finding with its fix and the entry to suppress it](docs/screenshots/findings.png)
 
 The picture on the overview is drawn from the scan. Each pillar is a file: its height shows the size and its color the most serious finding. Point at a pillar to see the file and click it to open its findings.
+
+You can open another zip at any time by dropping it on the page or with the "Open a zip" button. It can be up to 256 MB. For larger files, start RepoReady with the path.
 
 Keys `1` to `5` change the page, `/` jumps to the search and the arrow keys move through findings. It starts in the dark theme and remembers your choice if you switch to the light one.
 
@@ -203,11 +214,11 @@ The engine is shared by the command line, the local server and the browser demo.
 ## Security and privacy
 
 - **Read-only.** RepoReady opens files for reading only. It refuses to write a report or cleaned photo inside the project.
-- **No project code runs.** It does not install dependencies or start scripts. It runs git with six fixed reading commands, without a shell, and switches off repository settings that could start programs (hooks, `core.fsmonitor`, external diff tools).
+- **No project code runs.** It does not install dependencies or start scripts. It runs git with six fixed reading commands, without a shell, and switches off repository settings that could start programs (hooks, `core.fsmonitor`, external diff tools). With `--open` it also asks the system to open the dashboard link in your browser.
 - **No network.** There are no uploads, update checks or analytics.
 - **Links are not followed.** Symbolic links and Windows junctions are listed and skipped.
 - **Values are hidden.** Evidence contains a label and a length, such as `API_KEY = ‹value · 40 chars›`. File names, project names, dependency lists and suggested texts pass through the same redactor. Error messages never repeat file content or absolute paths.
-- **The dashboard is local.** It listens on `127.0.0.1`, needs a random key for each session, checks the Host and Origin headers, sends no CORS headers and has no endpoint that takes a file path.
+- **The dashboard is local.** It listens on `127.0.0.1`, needs a random key for each session, checks the Host and Origin headers, sends no CORS headers and has no endpoint that takes a file path. A zip that you open in the dashboard goes from the browser to the RepoReady program on the same computer. It stays in memory for that one scan and is not written to disk.
 
 Treat a report as private anyway. It shows which files contain sensitive data.
 

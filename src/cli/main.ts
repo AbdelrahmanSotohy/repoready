@@ -12,6 +12,7 @@ import { cleanImages } from "../node/clean-images.ts";
 import type { GitResult } from "../node/git.ts";
 import { requireOutside, writeOutput } from "../node/output.ts";
 import { scan, type ScanRequest } from "../node/scan.ts";
+import { openLink } from "../server/open-link.ts";
 import { startServer, type RunningServer } from "../server/server.ts";
 import { toTerminal } from "./terminal.ts";
 
@@ -25,6 +26,7 @@ export interface Io {
   git?: (folder: string) => Promise<GitResult>;
   assets?: string;
   onServer?: (server: RunningServer) => void;
+  openLink?: (url: string) => void;
 }
 
 const HELP = `RepoReady ${VERSION}
@@ -32,7 +34,7 @@ Know what you are publishing before you publish it.
 
 Usage
   repoready scan <folder|zip> [options]           Check a project
-  repoready serve <folder|zip> [options]          Open the local dashboard
+  repoready serve [folder|zip] [options]          Open the local dashboard
   repoready clean-images <folder> --out <folder>  Write copies of photos without metadata
   repoready badge <folder|zip> --output <file>    Write a "Checked with RepoReady" SVG
   repoready rules                                 List every rule
@@ -50,7 +52,8 @@ Scan options
   --large-file-mb <n>        Report files from this size (default: 10)
 
 Serve options
-  --port <n>                 Port on 127.0.0.1 (default: 4177, 0 picks a free one)
+  --open                     Open the dashboard in your browser
+  --port <n>                 Port on 127.0.0.1 (default: 4177 or a free one)
   --personal, --config, --no-config, --include-ignored, --max-text-mb, --large-file-mb
 
 Exit codes
@@ -73,6 +76,7 @@ const OPTIONS = {
   "max-text-mb": { type: "string" },
   "large-file-mb": { type: "string" },
   port: { type: "string" },
+  open: { type: "boolean" },
   out: { type: "string" },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean", short: "v" },
@@ -81,7 +85,7 @@ const OPTIONS = {
 const SCAN_OPTIONS = ["personal", "config", "no-config", "include-ignored", "max-text-mb", "large-file-mb"];
 const COMMANDS: Record<string, readonly string[]> = {
   scan: [...SCAN_OPTIONS, "format", "output", "force", "fail-on"],
-  serve: [...SCAN_OPTIONS, "port"],
+  serve: [...SCAN_OPTIONS, "port", "open"],
   "clean-images": ["out", "force"],
   badge: [...SCAN_OPTIONS, "output", "force"],
   rules: [],
@@ -107,7 +111,7 @@ function numberOption(value: string | undefined, name: string): number | undefin
   return number;
 }
 
-function toRequest(target: string, values: Values, io: Io): ScanRequest {
+function toRequest(target: ScanRequest["target"], values: Values, io: Io): ScanRequest {
   const limits: Limits = { ...DEFAULT_LIMITS };
   const changed: Partial<Limits> = {};
   const text = numberOption(values["max-text-mb"], "max-text-mb");
@@ -155,14 +159,21 @@ async function runScan(target: string, values: Values, io: Io): Promise<number> 
   return exitCode(report, threshold);
 }
 
-async function runServe(target: string, values: Values, io: Io): Promise<number> {
+async function runServe(target: string | undefined, values: Values, io: Io): Promise<number> {
   const port = numberOption(values.port, "port") ?? 4177;
   if (!Number.isInteger(port) || port < 0 || port > 65_535) throw new UsageError("--port must be between 0 and 65535.");
-  const request = toRequest(target, values, io);
-  io.err("Scanning...\n");
-  const server = await startServer({ scan: () => scan(request), port, ...(io.assets ? { assets: io.assets } : {}) });
+  const request = target === undefined ? null : toRequest(target, values, io);
+  if (request) io.err("Scanning...\n");
+  const server = await startServer({
+    ...(request ? { scan: () => scan(request) } : {}),
+    scanZip: (zip) => scan(toRequest(zip, values, io)),
+    port,
+    anyPort: values.port === undefined,
+    ...(io.assets ? { assets: io.assets } : {}),
+  });
   io.out(`RepoReady dashboard: ${server.url}\n`);
   io.err("The link works on this computer only and contains a key for this session. Press Ctrl+C to stop.\n");
+  if (values.open) (io.openLink ?? openLink)(server.url);
   io.onServer?.(server);
   await server.closed;
   return EXIT.pass;
@@ -207,10 +218,10 @@ export async function main(args: string[], io: Io): Promise<number> {
       for (const rule of RULES) io.out(`${rule.severity.padEnd(7)} ${rule.id.padEnd(38)} ${rule.title}\n`);
       return EXIT.pass;
     }
+    if (command === "serve" && rest.length === 0) return await runServe(target, values, io);
     if (target === undefined) throw new UsageError(`"${command}" needs a path.`);
     if (rest.length > 0) throw new UsageError("Give one path only. Put quotes around a path that contains spaces.");
     if (command === "scan") return await runScan(target, values, io);
-    if (command === "serve") return await runServe(target, values, io);
     if (command === "badge") return await runBadge(target, values, io);
     return await runCleanImages(target, values, io);
   } catch (error) {
