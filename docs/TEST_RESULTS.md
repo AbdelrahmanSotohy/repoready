@@ -47,9 +47,12 @@ The rules were tried on 15 published npm packages. No package is "Not ready" any
 
 In Chrome without a visible window, the website checked 1,500 source files of 6 KB in about 3 seconds and 6,000 in about 22 seconds. A zip with a 300 MB file inside took under a second, because large files are not read.
 
+## Other systems
+
+On 29 December 2026 GitHub Actions ran lint, type check, unit tests, both builds and both audits on Linux, macOS and Windows, and the browser tests on Linux. Everything passed.
+
 ## Not tested
 
-- These results come from before the first release, when the GitHub Actions workflows had not run yet. Their action versions were compared with the current releases.
 - The website has only been tested in Chrome, not in Firefox or Safari.
-- RepoReady has not been run on Linux or macOS.
+- The browser tests have not been run on macOS.
 - HEIC detection was tested with a synthetic file, not with a photo from a phone.
