@@ -8,6 +8,7 @@ import { hostname, userInfo } from "node:os";
 import { inflateRawSync } from "node:zlib";
 
 const failures = [];
+const PUBLIC_AUTHOR = /Abdelrahman Sotohy|linkedin\.com\/in\/abdelrahman-sotohy-6986b8369|github\.com\/AbdelrahmanSotohy/g;
 const CHECKS = [
   ["email address", /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi, (hit) => /@(?:[\w-]+\.)*example\.(?:com|org|invalid)(?:\.txt)?$|@example\.invalid$|\.test$|^noreply@anthropic\.com$|@users\.noreply\.github\.com$|\.(?:png|tgz|git|js)$|^git@github\.com$/i.test(hit)],
   ["Windows user path", /[a-z]:[\\/]+users[\\/]+([^\\/\s"'`<>|]+)/gi, (hit) => /users[\\/]+(?:$|public$|someone$|%username%$|\[|\()/i.test(hit)],
@@ -21,8 +22,8 @@ const machine = [userInfo().username, hostname()].filter((name) => name.length >
 const terms = [...machine.map((term) => ["machine or account name", term]), ...(process.env.REPOREADY_AUDIT_TERMS ?? "").split(";").filter(Boolean).map((term) => ["private term", term])];
 
 function check(name, bytes) {
-  // The author line in the license and package.json is meant to be public.
-  const text = `${name}\n${bytes.toString("latin1")}`.replaceAll("Abdelrahman Sotohy", "AUTHOR");
+  // The author name and these two profile links are meant to be public.
+  const text = `${name}\n${bytes.toString("latin1")}`.replace(PUBLIC_AUTHOR, "AUTHOR");
   const report = (what, index) => failures.push(`${name}:${text.slice(0, index).split("\n").length - 1} ${what}`);
   const binary = bytes.subarray(0, 8000).includes(0);
   if (!binary) for (const [what, pattern, allowed] of CHECKS) for (const match of text.matchAll(pattern)) if (!allowed(match[0])) report(what, match.index);

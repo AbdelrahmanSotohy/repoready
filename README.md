@@ -6,6 +6,8 @@ RepoReady checks a project folder or a `.zip` and tells you whether it is ready 
 
 It runs on your computer. It never changes the project it checks and never uploads anything.
 
+**[Try the browser demo](https://abdelrahmansotohy.github.io/repoready/)** on a made-up project, with nothing to install.
+
 ![The RepoReady dashboard showing a project that is not ready, with hidden values drawn as black bars](docs/screenshots/overview.png)
 
 ## Why I built it
@@ -244,6 +246,10 @@ The browser tests use an installed Chrome. Set `BROWSER_CHANNEL=msedge` to use E
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Design choices are explained in [DECISIONS.md](DECISIONS.md).
+
+## Author
+
+Abdelrahman Sotohy: [GitHub](https://github.com/AbdelrahmanSotohy) and [LinkedIn](https://www.linkedin.com/in/abdelrahman-sotohy-6986b8369/)
 
 ## License
 

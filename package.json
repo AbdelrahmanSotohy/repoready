@@ -3,7 +3,13 @@
   "version": "1.0.0",
   "description": "Know what you are publishing before you publish it. A local-first auditor for project folders and zips.",
   "license": "MIT",
-  "author": "Abdelrahman Sotohy",
+  "author": "Abdelrahman Sotohy (https://github.com/AbdelrahmanSotohy)",
+  "homepage": "https://abdelrahmansotohy.github.io/repoready/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AbdelrahmanSotohy/repoready.git"
+  },
+  "bugs": "https://github.com/AbdelrahmanSotohy/repoready/issues",
   "private": true,
   "type": "module",
   "bin": {
