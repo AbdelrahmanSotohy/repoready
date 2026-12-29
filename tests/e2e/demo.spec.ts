@@ -30,16 +30,35 @@ for (const width of [320, 390, 768, 1280]) {
 }
 
 test("remembers the theme", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
   await page.goto(DEMO);
-  await page.getByRole("button", { name: "Dark theme" }).click();
-  await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Light theme" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
-for (const colorScheme of ["light", "dark"] as const) {
-  test(`text has enough contrast in the ${colorScheme} theme`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
+test("draws one pillar for each file and links it to its findings", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(DEMO);
+  const canvas = page.locator("canvas.lake");
+  await expect(canvas).toBeVisible();
+  const count = await page.locator(".pillar").count();
+  expect(count).toBeGreaterThan(10);
+  await expect(canvas).toHaveAttribute("aria-label", new RegExp(`each of ${count} files`));
+  const picture = () => canvas.evaluate((element) => (element as HTMLCanvasElement).toDataURL());
+  const first = await picture();
+  await page.waitForTimeout(300);
+  expect(await picture() === first, "the water stands still").toBe(true);
+  const pillar = page.locator(".pillar", { hasText: "scripts/upload.sh" });
+  await pillar.hover();
+  await expect(page.locator(".pillar-label")).toContainText("High");
+  await pillar.click();
+  await expect(page.getByLabel("Path or text")).toHaveValue("scripts/upload.sh");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`text has enough contrast in the ${theme} theme`, async ({ page }) => {
+    await page.addInitScript((value) => { localStorage.setItem("repoready-theme", value); }, theme);
     for (const route of [...ROUTES, "findings?show=suppressed"]) {
       await page.goto(`${DEMO}#/${route}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

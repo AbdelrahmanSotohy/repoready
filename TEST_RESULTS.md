@@ -1,10 +1,12 @@
 # Test results
 
-Run on 22 December 2026 with Windows 11, Node.js 24.14.0, npm 11.9.0, git 2.48.1 and Google Chrome.
+First run on 22 December 2026, last run on 29 December 2026, with Windows 11, Node.js 24.14.0, npm 11.9.0, git 2.48.1 and Google Chrome.
 
-Every check was run twice: in the repository, and in a clean folder extracted from the source zip after `npm ci`. The results were the same.
+On 22 December every check was run twice: in the repository, and in a clean folder extracted from the source zip after `npm ci`. The results were the same.
 
 On 29 December 2026, after adding the project links and removing example email addresses, every check was run again in the repository only, with the same results.
+
+Later that day the dashboard was redesigned and one browser test was added. Every check was run again in the repository only. The table shows those results.
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -13,7 +15,7 @@ On 29 December 2026, after adding the project links and removing example email a
 | Unit and integration tests | `npm test` | 262 passed, 1 skipped, 0 failed |
 | Build | `npm run build` | Passed |
 | Demo build | `npm run build:demo` | Passed, base path `/repoready/` |
-| Browser tests | `npm run test:e2e` | 17 passed, 0 failed |
+| Browser tests | `npm run test:e2e` | 18 passed, 0 failed |
 | RepoReady on its own source | `npm run self-audit` | Ready, 100/100, no findings, no suppressions |
 | Independent privacy audit | `npm run privacy-audit` | Passed for all 109 files and all 109 zip entries (repository only, it needs git) |
 
@@ -37,7 +39,9 @@ The skipped test makes a file unreadable with Unix permissions. That does not wo
 
 ## Browser tests
 
-Nine tests run against the real server with a project on disk: result page, missing key, filters, keyboard use, inventory, checklist, downloads that match their preview, a new scan after a change, and a search for planted values on every page. Eight run against the demo build: no outside requests, no sideways scrolling at 320, 390, 768 and 1280 pixels, theme, and text contrast of at least 4.5:1 in both themes.
+Nine tests run against the real server with a project on disk: result page, missing key, filters, keyboard use, inventory, checklist, downloads that match their preview, a new scan after a change, and a search for planted values on every page. Nine run against the demo build: the picture on the overview and its links, no outside requests, no sideways scrolling at 320, 390, 768 and 1280 pixels, theme, and text contrast of at least 4.5:1 in both themes.
+
+The contrast test cannot see the picture behind the headline. That text was measured once by hand from screenshots, for three results, both themes and six widths from 320 to 1920 pixels. The lowest contrast was above 4.5:1.
 
 ## Not tested
 

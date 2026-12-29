@@ -77,8 +77,8 @@ export function Findings({ report, params }: { report: Report; params: URLSearch
       <h1>Findings</h1>
       <form className="filters" role="search" onSubmit={(event) => { event.preventDefault(); }}>
         <label className="grow">
-          <span>Path or text</span>
-          <input id="finding-search" type="search" value={filters.text} placeholder="server/ or token" onChange={(event) => { change({ text: event.target.value }); }} />
+          <span className="visually-hidden">Path or text</span>
+          <input id="finding-search" type="search" value={filters.text} placeholder="Search by path or text" onChange={(event) => { change({ text: event.target.value }); }} />
         </label>
         <label>
           <span>Severity</span>

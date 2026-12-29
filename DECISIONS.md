@@ -41,6 +41,9 @@ Choices made while building RepoReady, with the reason for each.
 - **Fake credentials are joined from pieces in source code.** No committed file contains a string with the shape of a credential, so GitHub push protection and other scanners stay quiet. `npm run fixture` writes the full synthetic project to disk.
 - **Playwright uses an installed Chrome or Edge locally** and downloads Chromium only in CI.
 
+- **The dashboard was redesigned on 29 December 2026** after two references chosen by the author, the home pages of Refero and Prime Intellect. It takes over ideas (dark surfaces, thin grid lines, small monospace tags, a large serif headline, one atmospheric picture) but no code, images or text from them.
+- **The picture on the overview is code, not an image file.** `src/web/scene.ts` draws it on a canvas from the scan result, so it needs no download and no license. Projects with more than 90 files show the files with findings first and then the largest ones, and the page says so. The water stands still when the system asks for reduced motion.
+- **The dashboard starts in the dark theme** instead of following the system, because the picture is designed as a night scene.
 - **The terminal screenshot is drawn from captured output.** `scripts/screenshots.mjs` runs the real command, keeps its text and colors and renders them in a browser page. The prompt line above it is added. The dashboard screenshots come directly from the running dashboard.
 - **Suggested texts are derived from redacted text.** An earlier version redacted the README description after shortening it, and a stricter leak test showed that parts of a token could survive. The leak tests now look for any nine-character fragment of a planted value.
 

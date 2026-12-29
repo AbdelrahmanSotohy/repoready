@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 /** Packages whose code or fonts end up in the built dashboard and demo. */
-const BUNDLED = ["react", "react-dom", "scheduler", "@fontsource-variable/archivo", "@fontsource/ibm-plex-mono"];
+const BUNDLED = ["react", "react-dom", "scheduler", "@fontsource-variable/geist", "@fontsource-variable/geist-mono", "@fontsource-variable/newsreader"];
 const read = (name) => JSON.parse(readFileSync(path.join("node_modules", name, "package.json"), "utf8"));
 const licenseText = (name) => {
   const folder = path.join("node_modules", name);

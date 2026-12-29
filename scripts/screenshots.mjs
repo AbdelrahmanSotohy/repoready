@@ -25,8 +25,9 @@ const url = await new Promise((resolve, reject) => {
 const base = url.slice(0, url.indexOf("#"));
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? "chrome" });
 
-async function shoot(name, { route = "overview", colorScheme = "light", viewport = { width: 1280, height: 900 }, fullPage = false, before } = {}) {
-  const page = await browser.newPage({ colorScheme, viewport, deviceScaleFactor: 1.5 });
+async function shoot(name, { route = "overview", theme = "dark", viewport = { width: 1280, height: 900 }, fullPage = false, before } = {}) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1.5 });
+  await page.addInitScript((value) => globalThis.localStorage.setItem("repoready-theme", value), theme);
   await page.goto(url);
   await page.locator("h1").first().waitFor();
   await page.goto(`${base}#/${route}`);
@@ -54,7 +55,7 @@ function ansiToHtml(text) {
 try {
   await Promise.all([
     shoot("overview"),
-    shoot("overview-dark", { colorScheme: "dark" }),
+    shoot("overview-light", { theme: "light" }),
     shoot("findings", { route: "findings", before: async (page) => { await page.getByRole("button", { name: /Wi-Fi credentials/ }).click(); } }),
     shoot("inventory", { route: "inventory" }),
     shoot("checklist", { route: "checklist" }),

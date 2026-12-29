@@ -8,7 +8,7 @@ It runs on your computer. It never changes the project it checks and never uploa
 
 **[Try the browser demo](https://abdelrahmansotohy.github.io/repoready/)** on a made-up project, with nothing to install.
 
-![The RepoReady dashboard showing a project that is not ready, with hidden values drawn as black bars](docs/screenshots/overview.png)
+![The RepoReady dashboard: a project that is not ready, drawn as a night lake where each file is a pillar lit in the color of its most serious finding](docs/screenshots/overview.png)
 
 ## Why I built it
 
@@ -136,9 +136,11 @@ A suppression hides one rule at one path and needs a reason. Paths may use `*` a
 
 ![A finding with its fix and the entry to suppress it](docs/screenshots/findings.png)
 
-Keys `1` to `5` change the page, `/` jumps to the search and the arrow keys move through findings. There is a light and a dark theme.
+The picture on the overview is drawn from the scan. Each pillar is a file: its height shows the size and its color the most serious finding. Point at a pillar to see the file and click it to open its findings.
 
-![The dashboard in the dark theme](docs/screenshots/overview-dark.png)
+Keys `1` to `5` change the page, `/` jumps to the search and the arrow keys move through findings. It starts in the dark theme and remembers your choice if you switch to the light one.
+
+![The dashboard in the light theme](docs/screenshots/overview-light.png)
 
 ### Browser demo
 
