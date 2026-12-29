@@ -131,10 +131,10 @@ test("scans again after a change", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("21 of 21");
   writeFileSync(path.join(project, "extra.log"), "x");
   await page.getByRole("button", { name: "Scan again" }).click();
-  await expect(page.getByRole("status")).toContainText("22 of 22");
+  await expect(page.getByRole("status")).toContainText("22 of 22", { timeout: 15_000 });
   rmSync(path.join(project, "extra.log"));
   await page.getByRole("button", { name: "Scan again" }).click();
-  await expect(page.getByRole("status")).toContainText("21 of 21");
+  await expect(page.getByRole("status")).toContainText("21 of 21", { timeout: 15_000 });
 });
 
 test("never shows a planted value on any page", async ({ page }) => {

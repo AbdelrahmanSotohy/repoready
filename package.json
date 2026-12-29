@@ -26,6 +26,7 @@
   },
   "scripts": {
     "dev": "vite --mode demo",
+    "prepare": "npm run build",
     "build": "npm run build:node && npm run build:web",
     "build:node": "tsc -p tsconfig.build.json",
     "build:web": "vite build",

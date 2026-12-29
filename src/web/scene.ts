@@ -212,6 +212,8 @@ export function startScene(canvas: HTMLCanvasElement, options: { theme: Theme; s
     frame = requestAnimationFrame(tick);
     // The water is calm enough for 25 pictures per second.
     if (!visible || still.matches || width === 0 || time - last < 40) return;
+    // A running check needs the time more than the water does.
+    if (canvas.closest("[aria-busy=true]")) return;
     last = time;
     drawWater(time / 1000);
   };

@@ -29,6 +29,9 @@ repoready.personal.json
 /repoready.zip
 /repoready-report.*
 
+# Private notes
+/private/
+
 # Python helpers
 __pycache__/
 

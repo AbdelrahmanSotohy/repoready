@@ -7,6 +7,7 @@ import { Redactor, splitEvidence } from "../src/core/redact.ts";
 import { toBadge } from "../src/core/report/badge.ts";
 import { renderReport, REPORT_FORMATS } from "../src/core/report/index.ts";
 import { scan } from "../src/node/scan.ts";
+import { auditDropped } from "../src/web/local.ts";
 import { startServer } from "../src/server/server.ts";
 import { FAKE, join, PATHS, TOKENS } from "./helpers/fakes.ts";
 import { auditFiles, tempFolder, tempProject } from "./helpers/project.ts";
@@ -62,6 +63,20 @@ const collect = () => {
 };
 
 describe("no output contains a raw value", () => {
+  it("a zip checked in the browser", async () => {
+    const zip = (files: Record<string, string>) => new Uint8Array(makeZip(Object.entries(files).map(([name, data]) => ({ name, data }))));
+    const name = `${PERSONAL.username}-app.zip`;
+    const report = await auditDropped(new File([zip(leakyFiles())], name));
+    expect(report.findings.length).toBeGreaterThan(30);
+    for (const format of REPORT_FORMATS) expectNoLeak(renderReport(report, format), format);
+    expectNoLeak(JSON.stringify(report), "report");
+    for (const broken of [zip({ "repoready.personal.json": `{"${PERSONAL.username}": ` }), zip({ "repoready.config.json": `{"${FAKE.account}": 1}` }), new Uint8Array(4)]) {
+      const error: unknown = await auditDropped(new File([broken], name)).catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(Error);
+      expectNoLeak(String(error), "error");
+    }
+  });
+
   it("reports, terminal text and badge", async () => {
     const parent = tempFolder();
     const target = path.join(parent, `${PERSONAL.username}-app`);

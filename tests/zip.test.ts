@@ -1,9 +1,13 @@
 import { readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { safeEntryName } from "../src/node/zip.ts";
+import { parseConfig } from "../src/core/config.ts";
+import { auditProject } from "../src/core/project.ts";
+import { openArchive, safeEntryName } from "../src/core/zip.ts";
 import { scan } from "../src/node/scan.ts";
 import { samplePhoto } from "../src/demo/project.ts";
+import { browserArchive } from "../src/web/local.ts";
+import type { Report } from "../src/core/types.ts";
 import { TOKENS } from "./helpers/fakes.ts";
 import { CLEAN, ruleIds, tempFolder } from "./helpers/project.ts";
 import { makeZip, type ZipInput } from "./helpers/zip.ts";
@@ -11,16 +15,26 @@ import { makeZip, type ZipInput } from "./helpers/zip.ts";
 const token = TOKENS["security/github-token"]?.[0] ?? "";
 const clean: ZipInput[] = Object.entries(CLEAN).map(([name, data]) => ({ name, data }));
 
+/** Checks the archive with Node and with the browser reader, which have to agree on everything. */
 async function scanZip(entries: ZipInput[] | Buffer, config?: object) {
   const folder = tempFolder();
   const file = path.join(folder, "project.zip");
-  writeFileSync(file, Buffer.isBuffer(entries) ? entries : makeZip(entries));
+  const bytes = Buffer.isBuffer(entries) ? entries : makeZip(entries);
+  writeFileSync(file, bytes);
   const settings = path.join(folder, "config.json");
   if (config) writeFileSync(settings, JSON.stringify(config));
-  const report = await scan({ target: file, ...(config ? { config: settings } : {}) });
+  const now = new Date();
+  const inBrowser = auditProject({
+    open: (current) => openArchive("project.zip", browserArchive(new Blob([new Uint8Array(bytes)])), current),
+    ...(config ? { config: parseConfig(JSON.stringify(config)) } : {}),
+    generatedAt: now.toISOString(),
+  }).catch((error: unknown) => error);
+  const report = await scan({ target: file, now, ...(config ? { config: settings } : {}) }).catch((error: unknown) => error);
+  expect(await inBrowser).toEqual(report);
+  if (report instanceof Error) throw report;
   // Nothing may be extracted next to the archive.
   expect(readdirSync(folder).sort()).toEqual(config ? ["config.json", "project.zip"] : ["project.zip"]);
-  return report;
+  return report as Report;
 }
 
 describe("zip scan", () => {

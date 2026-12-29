@@ -54,6 +54,19 @@ const TOKENS: readonly TokenRule[] = [
   { id: "security/json-web-token", label: "JSON Web Token", pattern: new RegExp(`${B}eyJ[A-Za-z0-9_-]{10,1200}\\.eyJ[A-Za-z0-9_-]{10,2000}\\.[A-Za-z0-9_-]{10,700}`, "g") },
 ];
 
+/**
+ * Cheap first looks. Running every pattern on every line made large projects slow, although most
+ * lines cannot match any of them. A hint has to be true for every text that its patterns match.
+ */
+const HINT = {
+  token: /AKIA|ASIA|gh[pousr]_|github_pat_|gl(?:pat|dt|rt|ptt)-|AIza|GOCSPX-|xox|hooks\.slack|discord|[rs]k_|sk-|hf_|SG\.|key-|SK|:AA|npm_|pypi-|eyJ|PRIVATE KEY/,
+  assignment: /pass|pwd|secret|key|token|credential|_psk/i,
+  long: /[A-Za-z0-9+/_-]{24}/,
+  phone: /\d[\d .()-]{6}/,
+  users: /Users|Documents and Settings|\/home\//i,
+  cloud: /OneDrive|Dropbox|Google|My Drive|iCloud|com~apple/,
+};
+
 const PRIVATE_KEY = /-----BEGIN (?:[A-Z0-9]{1,12} ){0,3}PRIVATE KEY(?: BLOCK)?-----/g;
 const AWS_SECRET = /aws.{0,20}(?:secret|sk).{0,20}?["'`\s:=]([A-Za-z0-9/+]{40})(?![A-Za-z0-9/+=])/gi;
 const AZURE_KEY = /AccountKey=([A-Za-z0-9+/]{60,120}={0,2})/g;
@@ -119,6 +132,8 @@ export function isLockfile(path: string): boolean {
 
 function isFictionalEmail(local: string, domain: string, tld: string): boolean {
   let host = domain.toLowerCase();
+  // Packed data contains pieces with one character on each side of the @ sign.
+  if (local.length === 1 && host.indexOf(".") === 1) return true;
   if (FILE_SUFFIX.has(tld.toLowerCase())) {
     // "2x.png" is a file ending, but in "example.com.txt" a real domain comes before the ending.
     host = host.slice(0, host.lastIndexOf("."));
@@ -144,26 +159,27 @@ function fromMatch(match: RegExpMatchArray, group: number): { start: number; end
 }
 
 function* securityCandidates(text: string, path: string): Generator<Candidate> {
-  for (const { id, label, pattern } of TOKENS) {
+  for (const { id, label, pattern } of HINT.token.test(text) ? TOKENS : []) {
     for (const match of text.matchAll(pattern)) {
       if (isPlaceholderToken(match[0])) continue;
       yield { ruleId: id, rank: 1, start: match.index, end: match.index + match[0].length, evidence: mask(label, match[0]), secrets: [{ value: match[0], label }] };
     }
   }
-  for (const match of text.matchAll(PRIVATE_KEY)) {
+  for (const match of text.includes("PRIVATE KEY") ? text.matchAll(PRIVATE_KEY) : []) {
     yield { ruleId: "security/private-key", rank: 1, start: match.index, end: match.index + match[0].length, evidence: `-----BEGIN ${mask("private key")}`, secrets: [] };
   }
-  for (const match of text.matchAll(AWS_SECRET)) {
+  for (const match of /aws/i.test(text) ? text.matchAll(AWS_SECRET) : []) {
     const { start, end, value } = fromMatch(match, 1);
     if (isPlaceholder(value) || !/\d/.test(value)) continue;
     yield { ruleId: "security/aws-secret-key", rank: 1, start, end, evidence: mask("AWS secret key", value), secrets: [{ value, label: "AWS secret key" }] };
   }
-  for (const match of text.matchAll(AZURE_KEY)) {
+  for (const match of text.includes("AccountKey=") ? text.matchAll(AZURE_KEY) : []) {
     const { start, end, value } = fromMatch(match, 1);
     if (isPlaceholder(value)) continue;
     yield { ruleId: "security/azure-storage-key", rank: 1, start, end, evidence: `AccountKey=${mask("Azure key", value)}`, secrets: [{ value, label: "Azure key" }] };
   }
-  for (const match of text.matchAll(CONNECTION)) {
+  const hasUrl = text.includes("://");
+  for (const match of hasUrl ? text.matchAll(CONNECTION) : []) {
     const [raw, scheme = "", user = "", password = "", host = ""] = match;
     if (isPlaceholder(password)) continue;
     yield {
@@ -172,7 +188,7 @@ function* securityCandidates(text: string, path: string): Generator<Candidate> {
       secrets: [{ value: raw, label: "connection string" }, { value: password, label: "password" }, { value: user, label: "user" }, { value: host, label: "host" }],
     };
   }
-  for (const match of text.matchAll(URL_CREDENTIALS)) {
+  for (const match of hasUrl ? text.matchAll(URL_CREDENTIALS) : []) {
     const [raw, user = "", password = ""] = match;
     if (isPlaceholder(password)) continue;
     yield {
@@ -181,7 +197,7 @@ function* securityCandidates(text: string, path: string): Generator<Candidate> {
       secrets: [{ value: raw, label: "URL with credentials" }, { value: password, label: "password" }, { value: user, label: "user" }],
     };
   }
-  for (const match of text.matchAll(WIFI)) {
+  for (const match of /wifi/i.test(text) ? text.matchAll(WIFI) : []) {
     const [raw, network = "", password = ""] = match;
     if (isPlaceholder(password)) continue;
     yield {
@@ -191,9 +207,10 @@ function* securityCandidates(text: string, path: string): Generator<Candidate> {
     };
   }
 
-  const assignments = [...text.matchAll(ASSIGN_QUOTED)].map((match) => ({ match, name: match[1] ?? "", value: match[3] ?? "", quoted: true }));
   const ext = extension(path);
-  if (CONFIG_EXTENSIONS.has(ext) || basename(path).toLowerCase().startsWith(".env") || basename(path) === "Dockerfile") {
+  const assigns = HINT.assignment.test(text);
+  const assignments = (assigns ? [...text.matchAll(ASSIGN_QUOTED)] : []).map((match) => ({ match, name: match[1] ?? "", value: match[3] ?? "", quoted: true }));
+  if (assigns && (CONFIG_EXTENSIONS.has(ext) || basename(path).toLowerCase().startsWith(".env") || basename(path) === "Dockerfile")) {
     assignments.push(...[...text.matchAll(ASSIGN_BARE)].map((match) => ({ match, name: match[1] ?? "", value: match[2] ?? "", quoted: false })));
   }
   for (const { match, name, value, quoted } of assignments) {
@@ -214,7 +231,7 @@ function* securityCandidates(text: string, path: string): Generator<Candidate> {
     yield { ruleId: "security/sensitive-assignment", rank: 2, start, end, evidence: `${name} = ${mask("value", value)}`, secrets: [{ value, label: "value" }] };
   }
 
-  if (ext !== "svg" && !HASH_CONTEXT.test(text)) {
+  if (ext !== "svg" && HINT.long.test(text) && !HASH_CONTEXT.test(text)) {
     for (const match of text.matchAll(ENTROPY_TOKEN)) {
       const value = match[0];
       if (isPlaceholder(value) || KNOWN_ALPHABET.test(value) || WORDS.test(value) || !isHighEntropy(value)) continue;
@@ -226,12 +243,12 @@ function* securityCandidates(text: string, path: string): Generator<Candidate> {
 }
 
 function* privacyCandidates(text: string, context: ContentContext): Generator<Candidate> {
-  for (const match of text.matchAll(EMAIL)) {
+  for (const match of text.includes("@") ? text.matchAll(EMAIL) : []) {
     const [raw, local = "", domain = "", tld = ""] = match;
     if (isFictionalEmail(local, domain, tld)) continue;
     yield { ruleId: "privacy/email-address", rank: 4, start: match.index, end: match.index + raw.length, evidence: mask("email address", raw), secrets: [{ value: raw, label: "email address" }] };
   }
-  if (extension(context.path) !== "svg") {
+  if (HINT.phone.test(text) && extension(context.path) !== "svg") {
     for (const { label, pattern } of PHONES) {
       for (const match of text.matchAll(pattern)) {
         if (isFictionalPhone(match[0])) continue;
@@ -245,14 +262,14 @@ function* privacyCandidates(text: string, context: ContentContext): Generator<Ca
     { pattern: MAC_PATH, show: () => `/Users/${mask("account name")}/…`, group: 1 },
     { pattern: LINUX_PATH, show: () => `/home/${mask("account name")}/…`, group: 1 },
   ];
-  for (const { pattern, show, group } of paths) {
+  for (const { pattern, show, group } of HINT.users.test(text) ? paths : []) {
     for (const match of text.matchAll(pattern)) {
       const account = (match[group] ?? "").replace(/[.]+$/, "");
       if (account === "" || GENERIC_ACCOUNT.has(account.toLowerCase()) || /[%$~*]|^your/i.test(account)) continue;
       yield { ruleId: "privacy/local-path", rank: 3, start: match.index, end: match.index + match[0].length, evidence: show(match), secrets: [{ value: match[0], label: "personal path" }, { value: account, label: "account name" }] };
     }
   }
-  for (const match of text.matchAll(CLOUD_PATH)) {
+  for (const match of HINT.cloud.test(text) ? text.matchAll(CLOUD_PATH) : []) {
     const drive = match[1] ?? "";
     const tenant = drive.replace(/^(?:OneDrive - |GoogleDrive-|Dropbox \()/, "");
     yield {
@@ -260,7 +277,7 @@ function* privacyCandidates(text: string, context: ContentContext): Generator<Ca
       secrets: tenant === drive ? [] : [{ value: tenant.replace(/\)$/, ""), label: "cloud-drive folder" }],
     };
   }
-  const ids = [{ label: "Emirates ID format", source: EMIRATES_ID }, ...context.idPatterns.map((entry) => ({ label: "configured ID format", source: templatePattern(entry.format) }))];
+  const ids = [...(text.includes("784") ? [{ label: "Emirates ID format", source: EMIRATES_ID }] : []), ...context.idPatterns.map((entry) => ({ label: "configured ID format", source: templatePattern(entry.format) }))];
   for (const { label, source } of ids) {
     for (const match of text.matchAll(new RegExp(source, "g"))) {
       yield { ruleId: "privacy/id-number", rank: 0, start: match.index, end: match.index + match[0].length, evidence: mask(label, match[0]), secrets: [{ value: match[0], label: "ID number" }] };

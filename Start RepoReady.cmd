@@ -12,8 +12,8 @@ if errorlevel 1 (
 
 if not exist "dist\web\index.html" (
   echo First start: installing and building RepoReady. This can take a few minutes.
+  rem Installing also builds it.
   call npm.cmd ci || goto failed
-  call npm.cmd run build || goto failed
 )
 
 echo Close this window when you are done. That stops RepoReady.

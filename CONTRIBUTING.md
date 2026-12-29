@@ -13,7 +13,7 @@ npm install
 npm run check
 ```
 
-`npm run dev` starts the dashboard on made-up data with live reload. To work on it with a real folder, run `npm run build` and then `node dist/cli/index.js serve <folder>`.
+`npm run dev` starts the website with live reload. To work on it with a real folder, run `npm run build` and then `node dist/cli/index.js serve <folder>`.
 
 ## Add a rule
 
@@ -28,7 +28,8 @@ npm run check
 - `src/core` and `src/demo` run in the browser. They cannot import Node modules.
 - Nothing may write inside the audited project.
 - Error messages are fixed sentences without file content or absolute paths.
-- Only `src/node/git.ts` may start a process.
+- Only `src/node/git.ts` and `src/server/open-link.ts` may start a process.
+- The website may not make network requests.
 
 ## Before a pull request
 

@@ -1,15 +1,17 @@
 import { expect, test } from "@playwright/test";
 
 const DEMO = "http://127.0.0.1:4188/repoready/";
-const ROUTES = ["overview", "findings", "inventory", "checklist", "export"];
+const ROUTES = ["", "overview", "findings", "inventory", "checklist", "export"];
 
-test("runs the real rules in the browser without network requests", async ({ page }) => {
+test("starts with the landing page and shows the example without network requests", async ({ page }) => {
   const requests: string[] = [];
   const errors: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   await page.goto(DEMO);
-  await expect(page.getByText("Simulation.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Know what you are publishing" })).toBeVisible();
+  await page.getByRole("button", { name: "See an example" }).click();
+  await expect(page.getByText("These are real results for a made-up student project.")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Not ready" })).toBeVisible();
   await expect(page.getByRole("link", { name: /7 High/ })).toBeVisible();
   await page.goto(`${DEMO}#/export`);
@@ -39,7 +41,7 @@ test("remembers the theme", async ({ page }) => {
 
 test("draws one pillar for each file and links it to its findings", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(DEMO);
+  await page.goto(`${DEMO}#/overview`);
   const canvas = page.locator("canvas.lake");
   await expect(canvas).toBeVisible();
   const count = await page.locator(".pillar").count();

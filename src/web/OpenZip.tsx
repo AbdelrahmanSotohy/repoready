@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Dropped } from "./local.ts";
 import { startScene } from "./scene.ts";
 import type { Theme } from "./theme.ts";
 
@@ -22,11 +23,11 @@ export function OpenZip({ label, primary = false, busy, onFile }: { label: strin
   );
 }
 
-/** Accepts a file that is dropped anywhere on the page and says whether one is being dragged. */
-export function useDrop(onFile: ((file: File) => void) | null): boolean {
+/** Accepts a file or folder that is dropped anywhere on the page and says whether one is being dragged. */
+export function useDrop(onDrop: ((item: Dropped) => void) | null): boolean {
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
-    if (!onFile) return undefined;
+    if (!onDrop) return undefined;
     const hasFile = (event: DragEvent): boolean => event.dataTransfer?.types.includes("Files") ?? false;
     const over = (event: DragEvent): void => {
       if (!hasFile(event)) return;
@@ -38,8 +39,10 @@ export function useDrop(onFile: ((file: File) => void) | null): boolean {
       if (!hasFile(event)) return;
       event.preventDefault();
       setDragging(false);
-      const file = event.dataTransfer?.files[0];
-      if (file) onFile(file);
+      // Folders are only available while the event is handled.
+      const entry = event.dataTransfer?.items[0]?.webkitGetAsEntry();
+      const item = entry?.isDirectory ? (entry as FileSystemDirectoryEntry) : event.dataTransfer?.files[0];
+      if (item) onDrop(item);
     };
     addEventListener("dragover", over);
     addEventListener("dragleave", leave);
@@ -49,7 +52,7 @@ export function useDrop(onFile: ((file: File) => void) | null): boolean {
       removeEventListener("dragleave", leave);
       removeEventListener("drop", drop);
     };
-  }, [onFile]);
+  }, [onDrop]);
   return dragging;
 }
 

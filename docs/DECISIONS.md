@@ -28,13 +28,23 @@ Choices made while building RepoReady, with the reason for each.
 - **`--output` and `--out` refuse locations inside the audited project**, so "never modifies the project" has no exceptions.
 - **The dashboard cannot choose a path.** A folder comes from the command line, so there is no endpoint that takes a path.
 - **A zip can be opened in the dashboard.** The browser sends the bytes, not a path, to the local server, which needs the same session key, Origin and Host checks as every other request. The bytes are kept in memory for one scan, one file at a time and up to 256 MB, and go through the same zip limits as on the command line. The file name is only shown, after redaction. "Scan again" is not offered for such a zip, because the page cannot see later changes to the file.
-- **Folders cannot be dropped.** A browser would have to read every file itself, without git, so the result would be worse than with the command line.
+- **The local dashboard does not take folders.** The command line can ask git about a folder, so it gives a better result. The website has no command line, so it accepts folders there and predicts ignored files.
 - **A busy default port is not an error.** RepoReady takes a free one, unless `--port` asks for a certain port.
 - **`--open` starts the default browser** with a fixed system program and the link as an argument, without a shell. `src/server/open-link.ts` is the only file besides the git module that may start a process.
 - **Downloads** are created in the browser from the preview text.
 - **The session key is in the link fragment**, which browsers do not send to servers.
 
+## Website
+
+- **The website checks real projects.** The zip format is read by `src/core/zip.ts` everywhere. Node and the browser only supply file access, unpacking and the checksum, and the zip tests require the same report from both.
+- **Nothing can leave the page.** The content policy forbids connections. A browser test turns the network off, checks a zip and requires zero requests. The icon is part of the page for the same reason.
+- **The page forgets a project on reload** and says so. Keeping it would mean storing private file names in the browser. One marker, without any project data, is kept for the tab so that the example is not mistaken for the own project.
+- **GitHub links are plain links.** The official star button would load a script and could count visitors.
+
 ## Rules and score
+
+- **Surroundings can lower a finding.** On 15 well-known npm packages, nearly every one was marked because of emails in license texts, and one was "Not ready" because of short passwords in its tests. Those now count less and say why (`src/core/rules/context.ts`). Provider tokens and long values are never lowered.
+- **Lines get a cheap first look** before the detailed patterns run, which made scanning about three times faster. Old and new results were compared on 4,325 files and were identical.
 
 - **A missing README, license or .gitignore is Medium.** They block "Ready" but not as strongly as a credential.
 - **An open High finding caps the score at 59**, so the number never contradicts the status.
@@ -61,4 +71,4 @@ Choices made while building RepoReady, with the reason for each.
 
 ## Repository
 
-- **Commits use the author name and a placeholder address that cannot receive mail** so that no private email address enters the history.
+- **Commits use the private address that GitHub gives every account** so that no personal email address enters the history.

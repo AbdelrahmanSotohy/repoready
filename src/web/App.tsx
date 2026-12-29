@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "../core/types.ts";
+import { StarBand, StarLink } from "./GitHub.tsx";
+import type { Dropped } from "./local.ts";
 import { OpenZip, Start, useDrop } from "./OpenZip.tsx";
 import { PublishChecklist } from "./pages/Checklist.tsx";
 import { Export } from "./pages/Export.tsx";
 import { Findings } from "./pages/Findings.tsx";
 import { Inventory } from "./pages/Inventory.tsx";
+import { Landing } from "./pages/Landing.tsx";
 import { Overview } from "./pages/Overview.tsx";
 import { href, PAGES, useRoute, type PageId } from "./route.ts";
 import type { DataSource } from "./source.ts";
@@ -17,18 +20,21 @@ const ICONS: Record<PageId, string> = {
   checklist: "M2 4.5l1.5 1.5L6 3.2M2 11l1.5 1.5L6 9.7M8.5 4.7H14M8.5 11.2H14",
   export: "M8 2v8M4.8 7 8 10.2 11.2 7M2.5 13.5h11",
 };
-const KIND = { folder: "Folder", zip: "Zip archive", demo: "Simulated project" } as const;
+const KIND = { folder: "Folder", zip: "Zip archive", demo: "Example project" } as const;
 
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.matches("input, select, textarea");
 }
 
 export function App({ source }: { source: DataSource }) {
-  const { page, params } = useRoute();
+  const { page, params, home } = useRoute();
+  const landing = source.online && home;
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState<{ title: string; text: string } | null>(null);
   const report = session?.report ?? null;
   const [busy, setBusy] = useState(true);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [forgotten, setForgotten] = useState(source.forgotten);
   const [theme, updateTheme] = useState<Theme>(currentTheme);
 
   const settle = useCallback((request: Promise<Session>, title = "The report could not be loaded") => {
@@ -38,18 +44,21 @@ export function App({ source }: { source: DataSource }) {
         setError(null);
       })
       .catch((reason: unknown) => { setError({ title, text: reason instanceof Error ? reason.message : "The scan failed." }); })
-      .finally(() => { setBusy(false); });
+      .finally(() => {
+        setBusy(false);
+        setProgress(null);
+      });
   }, []);
   useEffect(() => { settle(source.load()); }, [source, settle]);
 
   const wantsSearch = useRef(false);
   useEffect(() => {
-    document.title = `${PAGES.find((entry) => entry.id === page)?.label ?? ""} · RepoReady`;
+    document.title = landing ? "RepoReady: check a project before you publish it" : `${PAGES.find((entry) => entry.id === page)?.label ?? ""} · RepoReady`;
     scrollTo(0, 0);
     // Effects run after the page is drawn, so the search field exists by now.
     if (wantsSearch.current) document.getElementById("finding-search")?.focus();
     wantsSearch.current = false;
-  }, [page]);
+  }, [page, landing]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -58,7 +67,7 @@ export function App({ source }: { source: DataSource }) {
       if (target) location.hash = href(target.id);
       else if (event.key === "/") {
         event.preventDefault();
-        if (page === "findings") document.getElementById("finding-search")?.focus();
+        if (page === "findings" && !landing) document.getElementById("finding-search")?.focus();
         else {
           wantsSearch.current = true;
           location.hash = href("findings");
@@ -67,22 +76,31 @@ export function App({ source }: { source: DataSource }) {
     };
     addEventListener("keydown", onKey);
     return () => { removeEventListener("keydown", onKey); };
-  }, [page]);
+  }, [page, landing]);
 
   const rescan = (): void => {
     setBusy(true);
     settle(source.rescan());
   };
-  const openZip = useCallback((file: File): void => {
-    if (busy || !source.open) return;
+  const showExample = (): void => {
     setBusy(true);
-    settle(source.open(file).then((next) => {
+    settle(source.rescan().then((next) => {
+      location.hash = href("overview");
+      return next;
+    }));
+  };
+  const open = useCallback((item: Dropped): void => {
+    if (busy) return;
+    setBusy(true);
+    setForgotten(false);
+    const onProgress = (done: number, total: number): void => { setProgress(`Checking ${done} of ${total}`); };
+    settle(Promise.resolve().then(() => source.open(item, onProgress)).then((next) => {
       // Filters of the previous project would hide findings of this one.
       location.hash = href("overview");
       return next;
-    }), "The zip could not be checked");
+    }), item instanceof File ? "The zip could not be checked" : "The folder could not be checked");
   }, [busy, source, settle]);
-  const dragging = useDrop(source.open && session ? openZip : null);
+  const dragging = useDrop(session ? open : null);
   const toggleTheme = (): void => {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);
@@ -92,34 +110,36 @@ export function App({ source }: { source: DataSource }) {
   return (
     <div className="app">
       <a className="skip" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
-      {source.demo && (
-        <p className="simulation"><strong>Simulation.</strong> This page runs the real rules on a made-up student project. Every credential, name and number in it is fake, and nothing leaves your browser.</p>
+      {source.online && !landing && session?.start === "shown" && (
+        <p className="simulation"><strong>Example.</strong> These are real results for a made-up student project. Every credential, name and number in it is fake. <a href="#/">Check your own project</a></p>
       )}
       <header className="side">
-        <p className="brand"><span aria-hidden="true" className="brand-mark" />RepoReady</p>
+        <p className="brand"><span aria-hidden="true" className="brand-mark" />{source.online ? <a href="#/">RepoReady</a> : "RepoReady"}</p>
         <nav aria-label="Pages" hidden={!report}>
           <ul>
             {PAGES.map((entry, index) => (
               <li key={entry.id}>
-                <a href={href(entry.id)} aria-current={entry.id === page ? "page" : undefined} aria-keyshortcuts={String(index + 1)}>
+                <a href={href(entry.id)} aria-current={entry.id === page && !landing ? "page" : undefined} aria-keyshortcuts={String(index + 1)}>
                   <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d={ICONS[entry.id]} /></svg>
                   <span>{entry.label}</span>
-                  {entry.id === "findings" && report && <span className="nav-count">{report.findings.length}</span>}
+                  {entry.id === "findings" && report && !landing && <span className="nav-count">{report.findings.length}</span>}
                   <span className="nav-key" aria-hidden="true">{index + 1}</span>
                 </a>
               </li>
             ))}
           </ul>
         </nav>
+        {source.online && <StarLink compact />}
         <button type="button" className="button theme" onClick={toggleTheme}>{theme === "dark" ? "Light theme" : "Dark theme"}</button>
       </header>
       <main id="main" tabIndex={-1} aria-busy={busy}>
-        {report && (
+        {report && !landing && (
           <div className="project">
             <p><b>{report.project.name}</b><span>{KIND[report.project.kind]}, scanned <time dateTime={report.generatedAt}>{new Date(report.generatedAt).toLocaleString()}</time></span></p>
             <div className="project-actions">
-              {source.open && <OpenZip label="Open a zip" busy={busy} onFile={openZip} />}
-              {session && session.start !== "none" && <button type="button" className="button" onClick={rescan} disabled={busy}>{busy ? "Scanning" : session.start === "shown" ? "Scan again" : "Back to first project"}</button>}
+              <OpenZip label={progress ?? "Open a zip"} busy={busy} onFile={open} />
+              {source.online && session?.start === "hidden" && <button type="button" className="button" onClick={showExample} disabled={busy}>See the example</button>}
+              {!source.online && session && session.start !== "none" && <button type="button" className="button" onClick={rescan} disabled={busy}>{busy ? "Scanning" : session.start === "shown" ? "Scan again" : "Back to first project"}</button>}
             </div>
           </div>
         )}
@@ -129,19 +149,22 @@ export function App({ source }: { source: DataSource }) {
             <p>{error.text}</p>
           </div>
         )}
-        {session && !report && <Start theme={theme} busy={busy} onFile={openZip} />}
+        {session && !report && <Start theme={theme} busy={busy} onFile={open} />}
         {!session && !error && <p className="loading" role="status">Scanning the project</p>}
-        {report && page === "overview" && <Overview report={report} theme={theme} />}
-        {report && page !== "overview" && <div className="page">
+        {forgotten && landing && <p className="notice" role="status">The page was reloaded, so your project was forgotten. Open it again to see its results.</p>}
+        {report && landing && <Landing report={report} theme={theme} busy={busy} progress={progress} onFile={open} onExample={showExample} />}
+        {report && !landing && page === "overview" && <Overview report={report} theme={theme} />}
+        {report && !landing && page === "overview" && source.online && <StarBand />}
+        {report && !landing && page !== "overview" && <div className="page">
         {page === "findings" && <Findings report={report} params={params} />}
         {page === "inventory" && <Inventory report={report} params={params} />}
         {page === "checklist" && <PublishChecklist report={report} />}
         {page === "export" && <Export report={report} source={source} params={params} />}
         </div>}
       </main>
-      {dragging && <div className="drop"><p>Drop the zip to check it</p></div>}
+      {dragging && <div className="drop"><p>{source.online ? "Drop the zip or folder to check it" : "Drop the zip to check it"}</p></div>}
       <footer>
-        <p>Runs on your computer. Files are read, never changed or uploaded. Press <kbd>1</kbd> to <kbd>5</kbd> to change page and <kbd>/</kbd> to search.</p>
+        <p>{source.online ? "Runs in your browser." : "Runs on your computer."} Files are read, never changed or uploaded. Press <kbd>1</kbd> to <kbd>5</kbd> to change page and <kbd>/</kbd> to search.</p>
       </footer>
     </div>
   );

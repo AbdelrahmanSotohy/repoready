@@ -7,6 +7,7 @@ import { mask, Redactor } from "./redact.ts";
 import { scanContent } from "./rules/content.ts";
 import { isManifest, readManifest } from "./rules/dependencies.ts";
 import { buildFolder, IGNORE_EXPECTATIONS, IMAGE_EXTENSIONS, junkFileRule, sensitiveFileRule } from "./rules/files.ts";
+import { weigh } from "./rules/context.ts";
 import { detectLicense, isLicenseFile } from "./rules/license.ts";
 import { analyzeReadme, findReadme, relativeTarget, type ReadmeFacts } from "./rules/readme.ts";
 import { getRule } from "./rules/registry.ts";
@@ -109,9 +110,14 @@ export async function audit(source: ProjectSource, options: AuditOptions): Promi
     scannedText++;
     const { matches, secrets } = scanContent(text, { path: file.path, idPatterns: config.idPatterns });
     for (const { value, label } of secrets) redactor.add(value, label);
-    for (const { ruleId, line, column, evidence } of matches) drafts.push({ ruleId, path: file.path, line, column, evidence, git: file.git });
+    const lines = matches.length > 0 || personal ? text.split(/\r\n|\n|\r/) : [];
+    for (const match of matches) {
+      const { ruleId, line, column, evidence } = match;
+      const lowered = weigh(match, file.path, (lines[line - 1] ?? "").slice(Math.max(0, column - 200), column + 200));
+      drafts.push({ ruleId, path: file.path, line, column, git: file.git, evidence: lowered ? `${evidence} ${lowered.note}` : evidence, ...(lowered ? { severity: lowered.severity } : {}) });
+    }
     if (personal) {
-      for (const [index, line] of text.split(/\r\n|\n|\r/).entries()) {
+      for (const [index, line] of lines.entries()) {
         for (const match of matchPersonal(line, personal)) {
           redactor.add(match.value, match.label);
           drafts.push({ ruleId: "privacy/personal-match", path: file.path, line: index + 1, column: match.start + 1, evidence: match.evidence, git: file.git });

@@ -1,0 +1,21 @@
+name: Bug or idea
+description: Something does not work, or could work better
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what would you like?
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [Website, Dashboard on my computer, Command line, Somewhere else]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Operating system, browser or Node.js version, if it matters

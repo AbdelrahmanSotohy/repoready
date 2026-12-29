@@ -10,12 +10,15 @@ import type { Theme } from "./theme.ts";
 const MOST = 90;
 const WIDE: Stage = { left: 0.46, right: 0.93, water: 0.66, tallest: 0.44 };
 const NARROW: Stage = { left: 0.08, right: 0.92, water: 0.44, tallest: 0.32 };
+/** The landing page has more text below the water. */
+const NARROW_LANDING: Stage = { ...NARROW, water: 0.36, tallest: 0.27 };
 const isNarrow = (): boolean => matchMedia("(max-width: 60rem)").matches;
 
 /** The picture on the overview: every pillar in the lake is a file of the scanned project. */
-export function Lake({ report, theme }: { report: Report; theme: Theme }) {
+export function Lake({ report, theme, landing = false }: { report: Report; theme: Theme; landing?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [stage, setStage] = useState<Stage>(() => (isNarrow() ? NARROW : WIDE));
+  const narrow = landing ? NARROW_LANDING : NARROW;
+  const [stage, setStage] = useState<Stage>(() => (isNarrow() ? narrow : WIDE));
   const [hovered, setHovered] = useState<number | null>(null);
 
   const files = useMemo(() => {
@@ -35,10 +38,10 @@ export function Lake({ report, theme }: { report: Report; theme: Theme }) {
 
   useEffect(() => {
     const query = matchMedia("(max-width: 60rem)");
-    const update = (): void => { setStage(query.matches ? NARROW : WIDE); };
+    const update = (): void => { setStage(query.matches ? narrow : WIDE); };
     query.addEventListener("change", update);
     return () => { query.removeEventListener("change", update); };
-  }, []);
+  }, [narrow]);
   useEffect(() => {
     if (!canvas.current) return undefined;
     return startScene(canvas.current, { theme, status: report.status, pillars: files, stage: () => stage });

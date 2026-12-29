@@ -15,12 +15,12 @@ const subscribe = (notify: () => void): (() => void) => {
 };
 
 /** The page and its filters live in the address, so back, forward and reload work. */
-export function useRoute(): { page: PageId; params: URLSearchParams } {
+export function useRoute(): { page: PageId; params: URLSearchParams; home: boolean } {
   const hash = useSyncExternalStore(subscribe, () => location.hash);
   return useMemo(() => {
     const [path = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
     const page = PAGES.find((entry) => entry.id === path)?.id ?? "overview";
-    return { page, params: new URLSearchParams(query) };
+    return { page, params: new URLSearchParams(query), home: path === "" };
   }, [hash]);
 }
 

@@ -226,3 +226,8 @@ export interface Session {
   report: Report | null;
   start: "shown" | "hidden" | "none";
 }
+
+export interface OpenProject {
+  source: ProjectSource;
+  close: () => Promise<void>;
+}

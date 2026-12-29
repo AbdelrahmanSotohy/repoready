@@ -1,0 +1,21 @@
+name: Something was missed
+description: RepoReady did not report a secret or personal data
+labels: [missed finding]
+body:
+  - type: markdown
+    attributes:
+      value: Do not paste the real value. If it was ever public, revoke it first. This form is public too.
+  - type: input
+    id: kind
+    attributes:
+      label: What kind of value is it?
+      description: For example an API key of a certain service
+    validations:
+      required: true
+  - type: textarea
+    id: shape
+    attributes:
+      label: What does it look like?
+      description: Length, prefix, allowed characters and the kind of file. A link to public documentation helps.
+    validations:
+      required: true
